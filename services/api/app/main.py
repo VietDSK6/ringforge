@@ -12,6 +12,7 @@ from app.api import errors, ratelimit
 from app.api.approvals import router as approvals_router
 from app.api.io import router as io_router
 from app.api.pack import router as pack_router
+from app.api.redteam import router as redteam_router
 from app.api.sessions import router as sessions_router
 from app.api.verify import router as verify_router
 from app.config import settings
@@ -83,6 +84,7 @@ app.include_router(sessions_router)
 app.include_router(pack_router)
 app.include_router(approvals_router)
 app.include_router(io_router)
+app.include_router(redteam_router)
 
 
 # HEAD để dịch vụ ping giữ ấm (UptimeRobot) không nhận 405 → báo "down" sai.
