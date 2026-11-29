@@ -1,0 +1,30 @@
+{
+  "id": "FR-04",
+  "version": 1,
+  "name": "Người nhận gom tiền từ nhiều người",
+  "description": "Người nhận (không phải merchant đã xác minh) nhận từ 30 người khác nhau trở lên trong 30 phút.",
+  "kind": "FRAUD",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "receiver_distinct_senders_30m",
+        "op": ">=",
+        "value": 30
+      },
+      {
+        "field": "receiver_is_verified_merchant",
+        "op": "==",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "decision": "HOLD",
+    "hold_seconds": 60
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "REG-02",
+  "version": 1,
+  "name": "Sinh trắc học theo tổng chi trong ngày",
+  "description": "Hiện thực INV-AUTH-02: tổng chi trong ngày vượt ngưỡng sinh trắc học/ngày phải xác thực sinh trắc học.",
+  "kind": "REGULATORY",
+  "status": "ACTIVE",
+  "locked": true,
+  "when": {
+    "field": "daily_total_after",
+    "op": ">",
+    "value": {
+      "param": "biometric_daily_threshold"
+    }
+  },
+  "then": {
+    "auth": "BIOMETRIC"
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

@@ -204,3 +204,10 @@ def test_refusal_or_missing_rule_id_is_invalid():
     no_id["tactics"][0]["rationale_vi"] = "Chia nhỏ để né ngưỡng."
     assert redteam_task.evaluate(no_id, ids)[1]
     assert redteam_task.evaluate(AI_OUT, ids) == (redteam_task.evaluate(AI_OUT, ids)[0], []) and redteam_task.evaluate(AI_OUT, ids)[0]
+
+
+def test_public_redteam_no_session_no_ai(client):
+    body = client.post("/redteam", json={}).json()
+    assert body["summary"]["tactics"] == len(LIBRARY) and all(t["source"] == "library" for t in body["tactics"])
+    bad = client.post("/redteam", json={"rules": [{"id": "x"}]}).json()
+    assert bad["error"]["verdict"] == "FAIL"

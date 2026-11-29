@@ -93,3 +93,48 @@ def redteam_session(sid: str, req: RedteamRequest, db: Db) -> dict[str, Any]:
         "rules_active": sum(r["status"] in ("ACTIVE", "CANDIDATE") for r in rules),
         "ms": (time.perf_counter_ns() - started) // 1_000_000,
     }
+
+
+# ---------- công khai, không cần phiên (dùng cho CI) ----------
+
+public_router = APIRouter(tags=["public — không cần phiên"])
+
+
+class PublicRedteamRequest(BaseModel):
+    rules: list[dict[str, Any]] = Field(default_factory=list, max_length=50, description="Luật theo rf-dsl/0.1")
+    include_seed_rules: bool = Field(default=True, description="Gộp bộ luật seed; luật gửi lên cùng id sẽ thay luật seed.")
+    policy_pack: dict[str, Any] | None = Field(default=None, description="Bỏ trống để dùng Policy Pack seed.")
+    assumptions: Assumptions = Field(default_factory=Assumptions)
+
+
+@public_router.post("/redteam", summary="Red team không cần phiên: chạy thư viện thủ đoạn né luật trên bộ luật gửi lên (không gọi AI)")
+def post_redteam(req: PublicRedteamRequest) -> dict[str, Any]:
+    from app.data.loader import seed_pack, seed_rules
+    from app.dsl.validator import check_pack, check_rules
+
+    started = time.perf_counter_ns()
+    pack = seed_pack()
+    if req.policy_pack is not None:
+        pack, issues = check_pack(req.policy_pack)
+        if pack is None:
+            return {"error": {"verdict": "FAIL", "checks": [i.to_dict() for i in issues]}}
+    rules, issues = check_rules(req.rules, pack)
+    if issues:
+        return {"error": {"verdict": "FAIL", "checks": [i.to_dict() for i in issues]}}
+    if req.include_seed_rules:
+        own = {r["id"] for r in rules}
+        rules = [r for r in seed_rules() if r["id"] not in own] + rules
+    tactics = [_tactic(t["id"], "library", t["name"], t["rationale_vi"], None, TacticParams(**t["params"]), rules, pack, req.assumptions)
+               for t in LIBRARY]
+    return {
+        "tactics": tactics,
+        "summary": {
+            "tactics": len(tactics),
+            "evaded": sum(t["result"]["verdict"] == "EVADED" for t in tactics),
+            "partial": sum(t["result"]["verdict"] == "PARTIAL" for t in tactics),
+            "caught": sum(t["result"]["verdict"] == "CAUGHT" for t in tactics),
+            "fn_loss_total": sum(t["result"]["fn_loss"] for t in tactics),
+            "loss_total": sum(t["result"]["loss_total"] for t in tactics),
+        },
+        "ms": (time.perf_counter_ns() - started) // 1_000_000,
+    }

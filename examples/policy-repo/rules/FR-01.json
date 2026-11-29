@@ -1,0 +1,43 @@
+{
+  "id": "FR-01",
+  "version": 1,
+  "name": "Tài khoản mới gom-tẩu nhanh",
+  "description": "Tài khoản mới nhận tiền từ nhiều người rồi chuyển gần hết đi trong 60 phút (dấu hiệu mule).",
+  "kind": "FRAUD",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "sender_account_age_days",
+        "op": "<",
+        "value": 14
+      },
+      {
+        "field": "sender_distinct_inbound_60m",
+        "op": ">=",
+        "value": 3
+      },
+      {
+        "field": "sender_outbound_ratio_60m_pct",
+        "op": ">=",
+        "value": 80
+      },
+      {
+        "field": "channel",
+        "op": "in",
+        "value": [
+          "P2P",
+          "WITHDRAW"
+        ]
+      }
+    ]
+  },
+  "then": {
+    "decision": "HOLD",
+    "hold_seconds": 120
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

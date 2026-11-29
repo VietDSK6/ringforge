@@ -1,0 +1,37 @@
+{
+  "id": "LG-07",
+  "version": 1,
+  "name": "Giao dịch sát ngưỡng ban đêm (luật cũ)",
+  "description": "Luật cũ giám sát giao dịch 9–10 triệu lúc 0–5 giờ. Viết cứng 10.000.000 thay vì tham chiếu tham số.",
+  "kind": "FRAUD",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "amount",
+        "op": ">",
+        "value": 9000000
+      },
+      {
+        "field": "amount",
+        "op": "<",
+        "value": 10000000
+      },
+      {
+        "field": "hour",
+        "op": "between",
+        "value": [
+          0,
+          5
+        ]
+      }
+    ]
+  },
+  "then": {
+    "decision": "MONITOR"
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

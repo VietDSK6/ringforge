@@ -1,0 +1,36 @@
+{
+  "id": "FX-01",
+  "version": 1,
+  "name": "Thanh toán nhỏ cho merchant đã xác minh",
+  "description": "Giảm ma sát: thanh toán QR nhỏ cho merchant đã xác minh luôn cho qua.",
+  "kind": "FRICTION",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "receiver_is_verified_merchant",
+        "op": "==",
+        "value": true
+      },
+      {
+        "field": "channel",
+        "op": "==",
+        "value": "MERCHANT_QR"
+      },
+      {
+        "field": "amount",
+        "op": "<=",
+        "value": {
+          "param": "small_merchant_payment_max"
+        }
+      }
+    ]
+  },
+  "then": {
+    "decision": "ALLOW"
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

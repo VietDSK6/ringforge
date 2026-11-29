@@ -1,0 +1,22 @@
+{
+  "id": "REG-01",
+  "version": 1,
+  "name": "Sinh trắc học theo ngưỡng mỗi giao dịch",
+  "description": "Hiện thực INV-AUTH-01: giao dịch trên ngưỡng sinh trắc học/lần phải xác thực sinh trắc học.",
+  "kind": "REGULATORY",
+  "status": "ACTIVE",
+  "locked": true,
+  "when": {
+    "field": "amount",
+    "op": ">",
+    "value": {
+      "param": "biometric_per_tx_threshold"
+    }
+  },
+  "then": {
+    "auth": "BIOMETRIC"
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

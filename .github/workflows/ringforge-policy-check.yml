@@ -1,0 +1,68 @@
+# RingForge CI cho chính sách rủi ro: mỗi pull request sửa luật trong examples/policy-repo/ được kiểm chứng bằng Z3,
+# đo tác động bằng backtest và thử phá luật; vi phạm quy định bắt buộc → job đỏ, bình luận phản ví dụ vào PR.
+# Job tự dựng API RingForge từ mã nguồn (không cần máy chủ ngoài, không gọi AI).
+name: RingForge — kiểm chứng bộ luật
+
+on:
+  pull_request:
+    paths:
+      - "examples/policy-repo/**"
+      - "tools/ringforge_check.py"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  policy-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Lấy mã nhánh PR
+        uses: actions/checkout@v4
+
+      - name: Lấy luật của nhánh gốc để so sánh
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: services/api/requirements.txt
+
+      - name: Dựng API RingForge từ mã nguồn
+        run: |
+          pip install -r services/api/requirements.txt
+          cd services/api && python -m app.data.generate
+          nohup uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/health && exit 0; sleep 2; done
+          cat /tmp/api.log; exit 1
+        env:
+          RATE_LIMIT_PER_MIN: "0"
+
+      - name: Kiểm chứng + backtest + thử phá luật
+        id: check
+        run: |
+          base_rules=""
+          if [ -d base/examples/policy-repo/rules ]; then base_rules="--base-rules base/examples/policy-repo/rules"; fi
+          set +e
+          python tools/ringforge_check.py --api http://localhost:8000 \
+            --rules examples/policy-repo/rules --pack examples/policy-repo/policy_pack.json \
+            $base_rules --report report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Bình luận kết quả vào PR
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file report.md --edit-last || gh pr comment "${{ github.event.pull_request.number }}" --body-file report.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Chặn merge nếu bộ luật vi phạm quy định bắt buộc
+        if: steps.check.outputs.code != '0'
+        run: |
+          echo "::error title=RingForge::Bộ luật KHÔNG ĐẠT kiểm chứng (xem phản ví dụ trong bình luận PR)."
+          exit 1

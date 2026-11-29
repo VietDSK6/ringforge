@@ -1,0 +1,36 @@
+# Mẫu cho repo luật của đội rủi ro: chép vào .github/workflows/ của repo đó.
+# Đặt biến repo RINGFORGE_API_URL (Settings → Secrets and variables → Actions → Variables), ví dụ https://<service>.onrender.com
+name: RingForge — kiểm chứng bộ luật
+
+on:
+  pull_request:
+    paths: ["rules/**", "policy_pack.json"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  policy-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.base_ref }}", path: base }
+      - uses: actions/checkout@v4
+        with: { repository: VietDSK6/ringforge, path: .ringforge, sparse-checkout: tools }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Kiểm chứng + backtest + thử phá luật
+        id: check
+        run: |
+          set +e
+          python .ringforge/tools/ringforge_check.py --api "${{ vars.RINGFORGE_API_URL }}" \
+            --rules rules --pack policy_pack.json --base-rules base/rules --report report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - run: gh pr comment "${{ github.event.pull_request.number }}" --body-file report.md
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - if: steps.check.outputs.code != '0'
+        run: exit 1

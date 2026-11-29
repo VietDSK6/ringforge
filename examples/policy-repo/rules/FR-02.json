@@ -1,0 +1,47 @@
+{
+  "id": "FR-02",
+  "version": 1,
+  "name": "Tài khoản ngủ đông chuyển tiền đêm trên thiết bị mới",
+  "description": "Dấu hiệu chiếm tài khoản: tài khoản ngủ đông lâu, thiết bị mới, chuyển tiền lúc 0–5 giờ.",
+  "kind": "FRAUD",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "sender_dormant_days",
+        "op": ">=",
+        "value": 90
+      },
+      {
+        "field": "is_new_device",
+        "op": "==",
+        "value": true
+      },
+      {
+        "field": "hour",
+        "op": "between",
+        "value": [
+          0,
+          5
+        ]
+      },
+      {
+        "field": "channel",
+        "op": "in",
+        "value": [
+          "P2P",
+          "WITHDRAW"
+        ]
+      }
+    ]
+  },
+  "then": {
+    "decision": "HOLD",
+    "hold_seconds": 180,
+    "auth": "BIOMETRIC"
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

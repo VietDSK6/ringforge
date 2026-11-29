@@ -1,0 +1,54 @@
+{
+  "id": "FR-03",
+  "version": 1,
+  "name": "Chuyển lớn ban đêm cho tài khoản nhận rất mới",
+  "description": "Giám sát giao dịch từ 5 triệu ban đêm tới tài khoản nhận dưới 7 ngày tuổi, không quen.",
+  "kind": "FRAUD",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "amount",
+        "op": ">=",
+        "value": 5000000
+      },
+      {
+        "field": "receiver_account_age_days",
+        "op": "<",
+        "value": 7
+      },
+      {
+        "field": "receiver_is_familiar",
+        "op": "==",
+        "value": false
+      },
+      {
+        "any": [
+          {
+            "field": "hour",
+            "op": "between",
+            "value": [
+              22,
+              23
+            ]
+          },
+          {
+            "field": "hour",
+            "op": "between",
+            "value": [
+              0,
+              5
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "then": {
+    "decision": "MONITOR"
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}

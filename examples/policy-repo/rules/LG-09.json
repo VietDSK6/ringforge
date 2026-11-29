@@ -1,0 +1,40 @@
+{
+  "id": "LG-09",
+  "version": 1,
+  "name": "Tài khoản rất mới chuyển tiếp P2P (luật cũ)",
+  "description": "Luật cũ bắt mule P2P; đã bị FR-01 bao trùm.",
+  "kind": "FRAUD",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "sender_account_age_days",
+        "op": "<",
+        "value": 7
+      },
+      {
+        "field": "sender_distinct_inbound_60m",
+        "op": ">=",
+        "value": 5
+      },
+      {
+        "field": "sender_outbound_ratio_60m_pct",
+        "op": ">=",
+        "value": 90
+      },
+      {
+        "field": "channel",
+        "op": "==",
+        "value": "P2P"
+      }
+    ]
+  },
+  "then": {
+    "decision": "HOLD",
+    "hold_seconds": 60
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}
