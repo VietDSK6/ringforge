@@ -157,7 +157,7 @@ Làm sao cập nhật chính sách chống gian lận nhanh mà không tạo ra 
 | FR-S7 | LLM red team sinh biến thể né luật | P2 (stretch) |
 | FR-S8 | **Nhập/xuất bộ luật và Policy Pack dạng JSON** (dán hoặc tải file), kiểm chứng ngay bộ luật nhập vào | P0 |
 | FR-S9 | **API công khai có tài liệu** (Swagger/OpenAPI của FastAPI) cho `/verify` và `/backtest`, có ví dụ `curl` trong hướng dẫn; rate limit | P0 |
-| FR-S10 | Tải lên CSV giao dịch của người dùng (theo schema `04`) để backtest; xử lý trong phiên, không lưu lâu | P2 |
+| FR-S10 | Tải lên CSV giao dịch của người dùng (theo schema `04`) để backtest; xử lý trong phiên, không lưu lâu (≤ 2 MB, ngoại lệ trần body — chốt 29/11) | P2 |
 | FR-S11 | **CI cho luật như code** (thêm 29/11, đội chốt): CLI + GitHub Action kiểm chứng bộ luật trong pull request, bình luận phản ví dụ, đo tác động so với nhánh gốc; job đỏ khi vi phạm invariant | P2 |
 
 ---

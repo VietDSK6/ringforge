@@ -1,5 +1,5 @@
 // Client gọi API RingForge. Lỗi API trả về dạng {error_code, message_vi} → ApiError.
-import type { Assumptions, AuditEvent, BacktestResponse, Catalog, ChangeSet, CompileManyResult, InterpretResult, PackRepairResponse, CompileResult, PackImpact, PatchOp, PolicyPack, RedteamResponse, RepairResponse, Rule, VerifyReport } from "./types";
+import type { Assumptions, AuditEvent, BacktestResponse, Catalog, ChangeSet, CompileManyResult, DatasetResponse, InterpretResult, PackRepairResponse, CompileResult, PackImpact, PatchOp, PolicyPack, RedteamResponse, RepairResponse, Rule, VerifyReport } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
@@ -72,6 +72,11 @@ export const api = {
       body,
     ),
   redteam: (sid: string, useAi = true) => post<RedteamResponse>(`/sessions/${sid}/redteam`, { use_ai: useAi }),
+  datasetTemplateUrl: `${API_URL}/dataset/template.csv`,
+  uploadDataset: (sid: string, file: Blob) =>
+    request<DatasetResponse>(`/sessions/${sid}/dataset`, { method: "POST", body: file, headers: { "Content-Type": "text/csv" } }),
+  runDataset: (sid: string) => post<DatasetResponse>(`/sessions/${sid}/dataset/run`, {}),
+  deleteDataset: (sid: string) => request<{ deleted: boolean }>(`/sessions/${sid}/dataset`, { method: "DELETE" }),
   saveRule: (sid: string, rule: Rule | Record<string, unknown>) =>
     request<{ saved: boolean; rule?: Rule }>(`/sessions/${sid}/rules/${String(rule.id)}`, {
       method: "PUT",

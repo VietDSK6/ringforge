@@ -66,7 +66,7 @@ Quy ước: mọi con số dưới đây do hệ thống tính trên dữ liệu
 
 - **Chữ:** LLM không tính tiền, không kết luận đạt/không đạt, không tự bật luật hay sửa Policy Pack; mọi đề xuất được kiểm chứng lại; tóm tắt AI bị loại nếu có con số không có trong dữ liệu; invariant là cổng cứng (không phê duyệt được change set FAIL); audit ghi model, phiên bản prompt, hash prompt.
   Giới hạn của Z3 (nói thẳng): mô hình một giao dịch, chỉ chứng minh các invariant đã viết, không đo tỷ lệ chặn nhầm.
-- **Số:** interpreter pandas ≡ encoder Z3 trên 5.000 giao dịch (property test); 289 test tự động.
+- **Số:** interpreter pandas ≡ encoder Z3 trên 5.000 giao dịch (property test); 300 test tự động.
 - **Hình:** ảnh màn Duyệt: nút phê duyệt bị khóa + timeline audit.
 
 ## 9. Tác động và mở rộng

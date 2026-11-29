@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Callout } from "@/components/Callout";
+import { DatasetUpload } from "@/components/DatasetUpload";
 import { Icon } from "@/components/Icon";
 import { ImportExport } from "@/components/ImportExport";
 import { RuleSentence } from "@/components/RuleSentence";
@@ -158,6 +159,8 @@ export function PoliciesView() {
       </div>
 
       <SopImport sid={sid} onSaved={() => setVersion((v) => v + 1)} />
+
+      <DatasetUpload sid={sid} />
     </div>
   );
 }

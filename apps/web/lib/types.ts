@@ -503,3 +503,42 @@ export interface CompileManyResult {
   model: string;
   ai_call_id: string | null;
 }
+
+// ---------- Dữ liệu của người dùng (FR-S10) ----------
+
+export interface DatasetMeta {
+  rows: number;
+  labeled: boolean;
+  grouped: boolean;
+  ignored_columns: string[];
+  amount_total: number;
+  label_counts?: Record<string, number>;
+}
+
+export interface DatasetResult {
+  rows: number;
+  decisions: Record<Decision, number>;
+  auth: Record<AuthLevel, number>;
+  compliance_exposure: { invariant: string; count: number; amount_sum: number }[];
+  valid: boolean;
+  rules_hit: { rule_id: string; count: number }[];
+  metrics?: {
+    l_net: number;
+    fn_loss: number;
+    loss_total: number;
+    prevented: number;
+    loss_count: number;
+    loss_stopped_count: number;
+    fp_hold: number;
+    fp_block: number;
+    friction_biometric: number;
+    mule_flow_stopped: number;
+    mule_flow_total: number;
+  };
+  ms: number;
+}
+
+export interface DatasetResponse {
+  dataset: DatasetMeta;
+  result: DatasetResult;
+}

@@ -113,6 +113,9 @@ Dọn dẹp: xóa phiên không hoạt động > 3 ngày (cron đơn giản lúc
 | POST | `/sessions/{sid}/compile-many` | `{text}` → nhiều luật CANDIDATE (chưa lưu) + câu gốc từng luật (FR-C6, thêm 29/11) | P2 |
 | POST | `/sessions/{sid}/redteam` | `{use_ai}` → thư viện thủ đoạn + tối đa 3 thủ đoạn AI, kết quả mô phỏng do hệ thống tính (FR-S7, thêm 29/11) | P2 |
 | POST | `/redteam` | Công khai, không cần phiên, không gọi AI: thư viện thủ đoạn trên bộ luật gửi lên (dùng cho CI, thêm 29/11) | P2 |
+| GET | `/dataset/template.csv` | File CSV mẫu (đủ cột, dữ liệu tổng hợp) (FR-S10) | P2 |
+| POST | `/sessions/{sid}/dataset` | Thân `text/csv` ≤ 2 MB → kiểm từng ô, giữ trong phiên, chạy bộ luật hiện hành (FR-S10, thêm 29/11) | P2 |
+| POST | `/sessions/{sid}/dataset/run` · DELETE `/sessions/{sid}/dataset` | Chạy lại với bộ luật hiện hành · xóa khỏi bộ nhớ | P2 |
 | POST | `/sessions/{sid}/change-sets` | Tạo change set | P0 |
 | POST | `/sessions/{sid}/change-sets/{id}/decision` | `{approve|reject, note, role}`; từ chối nếu verify FAIL | P0 |
 | POST | `/sessions/{sid}/change-sets/{id}/shadow` | Chạy shadow trên ngày 7 | P1 |
@@ -161,7 +164,7 @@ Lưu ý:
 
 - CORS chỉ cho domain web.
 - Rate limit theo IP và phiên (`slowapi`): 60 req/phút; LLM theo `05`.
-- Giới hạn kích thước body 64 KB; độ dài `text` 1.000 ký tự.
+- Giới hạn kích thước body 64 KB; độ dài `text` 1.000 ký tự. **Ngoại lệ duy nhất (đội chốt 29/11):** `POST /sessions/{sid}/dataset` (tải CSV, FR-S10) được 2 MB / 30.000 dòng; dữ liệu chỉ giữ trong bộ nhớ tiến trình (16 phiên gần nhất), không ghi DB.
 - Validator DSL chặn độ sâu/độ rộng (chống làm nổ Z3); timeout Z3.
 - Không log nội dung nhạy cảm (không có PII thật; vẫn giữ thói quen).
 - Quét secret trước khi zip: `gitleaks detect` hoặc `git grep -nE "(sk-|api_key|AKIA)"`.

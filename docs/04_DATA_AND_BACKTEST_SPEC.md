@@ -35,6 +35,9 @@ Module: `services/api/app/data/` (generator, features) và `services/api/app/bac
 | `scenario` | enum | `S0_NORMAL`, `S1_MULE`, `S2_ATO`, `S3_FLASH_SALE`, `S4_FAMILIAR_HIGH` |
 | + các cột đặc trưng trong catalog | | Tính ở bước features |
 
+### CSV của người dùng (FR-S10, thêm 29/11)
+File UTF-8 có đủ các cột đặc trưng của catalog (như bảng trên sau bước features; không cần `ts`, `sender_id`…), cộng tùy chọn `tx_id`, `label` (4 giá trị trên) và `group` (nhóm tự đặt, thay cho `scenario` khi phân rã). Tiền là số nguyên (chỉ chữ số), bool là `true/false`. Kiểm từng ô theo miền catalog và ràng buộc miền phụ thuộc; sai thì từ chối cả file kèm lỗi theo dòng. Không có `label` thì chỉ báo phân bố quyết định, xác thực và vi phạm quy định; có `label` thì tính đủ L_net theo mục 6 (cùng hàm với backtest). Mẫu: `GET /dataset/template.csv`.
+
 **Chỉ `APP_VICTIM` và `ATO` mang giá trị tổn thất** để tránh đếm trùng cùng một đồng tiền qua nhiều lớp mule. `MULE_LAYER` báo cáo riêng như "dòng tiền mule bị chặn".
 
 ### Tính đặc trưng chống leakage
