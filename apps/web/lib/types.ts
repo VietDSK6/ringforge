@@ -490,3 +490,16 @@ export interface RedteamResponse {
   rules_active: number;
   ms: number;
 }
+
+// ---------- Biên dịch nhiều luật (FR-C6) ----------
+
+export interface CompileManyResult {
+  status: "OK" | "NEEDS_CLARIFICATION" | "OUT_OF_SCOPE" | "INVALID";
+  rules: (Rule & { render: RuleRender; source_text: string; assumption_items: Assumption[] })[];
+  clarifying_questions: string[];
+  unsupported_parts: string[];
+  errors: string[];
+  source: "ai" | "cache";
+  model: string;
+  ai_call_id: string | null;
+}

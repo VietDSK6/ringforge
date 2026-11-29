@@ -8,6 +8,7 @@ import { Callout } from "@/components/Callout";
 import { Icon } from "@/components/Icon";
 import { ImportExport } from "@/components/ImportExport";
 import { RuleSentence } from "@/components/RuleSentence";
+import { SopImport } from "@/components/SopImport";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { ApiError, api } from "@/lib/api";
 import { KIND_VI, STATUS_VI } from "@/lib/format";
@@ -155,6 +156,8 @@ export function PoliciesView() {
           </tbody>
         </table>
       </div>
+
+      <SopImport sid={sid} onSaved={() => setVersion((v) => v + 1)} />
     </div>
   );
 }

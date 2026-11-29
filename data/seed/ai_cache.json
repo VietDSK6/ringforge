@@ -287,5 +287,129 @@
     "model": "openai/gpt-6-luna",
     "tactics": 3,
     "task": "redteam"
+  },
+  "f2166786427364c67cb4e8a4ff97304b4970767252e551dcd33f44af80fb8f6e": {
+    "clarifying_questions": [],
+    "rules": [
+      {
+        "assumptions": [
+          {
+            "editable": false,
+            "interpretation": "dùng số người chuyển khác nhau cho người nhận trong 60 phút (receiver_distinct_senders_60m)",
+            "phrase": "trong 60 phút"
+          }
+        ],
+        "rule": {
+          "description": "Giữ giao dịch để xác minh khi tài khoản nhận còn mới và nhận tiền từ nhiều người trong thời gian ngắn.",
+          "kind": "FRAUD",
+          "name": "Tài khoản nhận mới nhận tiền từ nhiều người",
+          "then": {
+            "auth": null,
+            "decision": "HOLD",
+            "exempt_auth": false,
+            "hold_seconds": 120
+          },
+          "when": {
+            "all": [
+              {
+                "field": "receiver_account_age_days",
+                "op": "<",
+                "value": 14
+              },
+              {
+                "field": "receiver_distinct_senders_60m",
+                "op": ">=",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "source_text": "Tài khoản nhận mở dưới 14 ngày mà nhận tiền từ 3 người khác nhau trở lên trong 60 phút thì giữ lại 2 phút để xác minh."
+      },
+      {
+        "assumptions": [
+          {
+            "editable": true,
+            "interpretation": "tuổi tài khoản gửi lớn hơn 730 ngày",
+            "phrase": "đã dùng ví trên 2 năm"
+          },
+          {
+            "editable": true,
+            "interpretation": "người nhận được đánh dấu là quen (receiver_is_familiar = true)",
+            "phrase": "người thân quen"
+          }
+        ],
+        "rule": {
+          "description": "Miễn xác thực bổ sung cho khách đã dùng ví trên 2 năm khi chuyển cho người nhận quen.",
+          "kind": "FRICTION",
+          "name": "Miễn xác thực cho khách quen chuyển cho người thân quen",
+          "then": {
+            "auth": null,
+            "decision": null,
+            "exempt_auth": true,
+            "hold_seconds": null
+          },
+          "when": {
+            "all": [
+              {
+                "field": "sender_account_age_days",
+                "op": ">",
+                "value": 730
+              },
+              {
+                "field": "receiver_is_familiar",
+                "op": "==",
+                "value": true
+              }
+            ]
+          }
+        },
+        "source_text": "Khách đã dùng ví trên 2 năm chuyển cho người thân quen thì không cần xác thực thêm để giảm phiền hà."
+      },
+      {
+        "assumptions": [
+          {
+            "editable": false,
+            "interpretation": "giao dịch được thực hiện trên thiết bị mới trong 7 ngày (is_new_device = true)",
+            "phrase": "đăng nhập thiết bị mới"
+          }
+        ],
+        "rule": {
+          "description": "Yêu cầu sinh trắc học khi tài khoản không hoạt động trên 90 ngày, dùng thiết bị mới và thực hiện rút tiền.",
+          "kind": "FRAUD",
+          "name": "Rút tiền sau thời gian ngủ đông trên thiết bị mới",
+          "then": {
+            "auth": "BIOMETRIC",
+            "decision": null,
+            "exempt_auth": false,
+            "hold_seconds": null
+          },
+          "when": {
+            "all": [
+              {
+                "field": "sender_dormant_days",
+                "op": ">",
+                "value": 90
+              },
+              {
+                "field": "is_new_device",
+                "op": "==",
+                "value": true
+              },
+              {
+                "field": "channel",
+                "op": "==",
+                "value": "WITHDRAW"
+              }
+            ]
+          }
+        },
+        "source_text": "Tài khoản ngủ đông trên 90 ngày đăng nhập thiết bị mới rồi rút tiền thì yêu cầu sinh trắc học."
+      }
+    ],
+    "status": "OK",
+    "unsupported_parts": [
+      "Quy tắc 4: không tạo luật mới vì điều kiện thanh toán QR cho merchant đã xác minh với số tiền dưới 300.000 đồng đã được bao hàm bởi FX-01 (merchant đã xác minh, thanh toán QR, số tiền không quá 2.000.000 đồng thì cho qua)."
+    ]
   }
 }

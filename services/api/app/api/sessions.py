@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.ai import compile_many_task
 from app.ai.client import LLMError, get_client
 from app.ai.repair_task import propose_repairs
 from app.ai.tasks import MAX_TEXT, cache_key, compile_requirement, lookup_cache
@@ -131,6 +132,35 @@ def compile_session(sid: str, req: CompileRequest, db: Db) -> dict[str, Any]:
     repo.audit(db, sid, "ai", "rule.compile", {
         "ai_call_id": result.ai_call_id, "status": result.status, "source": result.source,
         "rule_id": result.rule["id"] if result.rule else None, "model": result.model,
+    })
+    db.commit()
+    return result.to_dict(pack)
+
+
+class CompileManyRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=compile_many_task.MAX_TEXT, description="Đoạn quy trình/bộ luật tiếng Việt (nhiều quy tắc)")
+
+
+@router.post("/{sid}/compile-many", summary="Biên dịch một đoạn quy trình tiếng Việt thành nhiều luật DSL (FR-C6); chưa lưu, kiểm chứng cả bộ trước")
+def compile_many_session(sid: str, req: CompileManyRequest, db: Db) -> dict[str, Any]:
+    repo.get_session(db, sid)
+    pack = repo.current_pack(db, sid)
+    rules = repo.current_rules(db, sid)
+    client = get_client()
+    cached = compile_many_task.lookup_cache(db, compile_many_task.cache_key(req.text, pack, rules)) is not None
+    if not cached:
+        if not client.available:
+            raise AppError(503, "LLM_UNAVAILABLE", LLM_DOWN_VI)
+        if not repo.use_llm_quota(db, sid, settings.llm_session_daily_cap, settings.llm_daily_call_cap):
+            db.commit()
+            raise AppError(429, "LLM_QUOTA", "Đã hết lượt gọi AI hôm nay cho phiên này. " + LLM_DOWN_VI)
+    try:
+        result = compile_many_task.compile_many(db, sid, req.text, pack, rules, client)
+    except LLMError as e:
+        raise AppError(503, "LLM_UNAVAILABLE", LLM_DOWN_VI, {"reason": e.code}) from e
+    repo.audit(db, sid, "ai", "rules.compile_many", {
+        "ai_call_id": result.ai_call_id, "status": result.status, "source": result.source,
+        "rule_ids": [r["id"] for r in result.rules], "model": result.model,
     })
     db.commit()
     return result.to_dict(pack)

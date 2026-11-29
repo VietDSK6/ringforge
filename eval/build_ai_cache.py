@@ -62,6 +62,32 @@ def build_cache(client, samples: list[str] = SAMPLES) -> tuple[dict, list[str]]:
     return cache, failed
 
 
+# Phải trùng từng chữ với SAMPLE trong apps/web/components/SopImport.tsx (có test kiểm).
+SOP_SAMPLE = """Quy trình kiểm soát chuyển tiền (bản nháp):
+1. Tài khoản nhận mở dưới 14 ngày mà nhận tiền từ 3 người khác nhau trở lên trong 60 phút thì giữ lại 2 phút để xác minh.
+2. Khách đã dùng ví trên 2 năm chuyển cho người thân quen thì không cần xác thực thêm để giảm phiền hà.
+3. Tài khoản ngủ đông trên 90 ngày đăng nhập thiết bị mới rồi rút tiền thì yêu cầu sinh trắc học.
+4. Thanh toán QR dưới 300 nghìn cho merchant đã xác minh thì cho qua."""
+
+
+def build_compile_many_entry(client) -> tuple[str, dict] | None:
+    """Kết quả biên dịch nhiều luật cho đoạn quy trình mẫu (màn Bộ luật) → (khóa, output)."""
+    from app.ai import compile_many_task as cm
+
+    pack, rules = seed_pack(), seed_rules()
+    errors: list[str] = []
+    for _ in (1, 2):
+        try:
+            res = client.complete_json(cm.build_system(pack, rules), cm.build_user(SOP_SAMPLE, errors or None),
+                                       cm.schema(list(pack["params"])), "rf_compile_many")
+        except LLMError:
+            return None
+        out, clean, errors = cm.evaluate(res.data, pack, 1, "cache")
+        if out is not None and out.status == "OK" and clean and not errors:
+            return cm.cache_key(SOP_SAMPLE, pack, rules), res.data
+    return None
+
+
 def build_redteam_entry(client) -> tuple[str, dict] | None:
     """Đề xuất red team của AI cho bộ luật seed (như POST /redteam lần đầu của một phiên mới) → (khóa, output)."""
     from app.ai.redteam_task import active_ids, build_system as rt_system, build_user as rt_user, cache_key as rt_key, evaluate, redteam_schema
@@ -86,7 +112,8 @@ def main() -> int:
     import argparse
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--redteam-only", action="store_true", help="Chỉ thêm/cập nhật đề xuất red team, giữ nguyên cache câu mẫu")
+    ap.add_argument("--extras-only", "--redteam-only", dest="extras_only", action="store_true",
+                    help="Chỉ thêm/cập nhật red team và đoạn quy trình mẫu, giữ nguyên cache câu mẫu")
     args = ap.parse_args()
     client = get_client()
     if not client.available:
@@ -94,11 +121,17 @@ def main() -> int:
         return 1
     out = seed_path(AI_CACHE_FILE)
     failed: list[str] = []
-    if args.redteam_only:
+    if args.extras_only:
         cache = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
     else:
         cache, failed = build_cache(client)
         print(f"Đã ghi {cache['_meta']['samples']}/{len(SAMPLES)} câu mẫu.")
+    cm = build_compile_many_entry(client)
+    if cm is None:
+        failed.append("đoạn quy trình mẫu (nhiều luật)")
+    else:
+        cache[cm[0]] = cm[1]
+        print(f"Đã ghi đoạn quy trình mẫu ({len(cm[1].get('rules', []))} luật).")
     rt = build_redteam_entry(client)
     if rt is None:
         failed.append("red team (bộ luật seed)")
