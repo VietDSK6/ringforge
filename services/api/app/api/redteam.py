@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.ai.client import LLMError, get_client
-from app.ai.redteam_task import AITactic, cache_key, from_cache, propose_tactics
+from app.ai.redteam_task import AITactic, active_ids, cache_key, from_cache, propose_tactics
 from app.backtest.metrics import Assumptions
 from app.backtest.redteam import LIBRARY, TacticParams, run_tactic
 from app.config import settings
@@ -42,7 +42,7 @@ def _tactic(tid: str, source: str, name: str, rationale: str, counter: str | Non
 
 def _ai(db: Session, sid: str, rules, pack, library) -> tuple[str, list[AITactic], dict[str, Any]]:
     key = cache_key(rules, pack)
-    if (hit := from_cache(db, sid, key)) is not None:
+    if (hit := from_cache(db, sid, key, active_ids(rules))) is not None:
         return "cache", hit[0], {"ai_call_id": hit[1], "model": "cache"}
     client = get_client()
     if not client.available:

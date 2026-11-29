@@ -101,22 +101,37 @@ def lookup_cache(db: Session, key: str) -> dict[str, Any] | None:
     return row.output if row else None
 
 
-def evaluate(data: dict[str, Any]) -> tuple[list[AITactic], list[str]]:
+REFUSAL = re.compile(r"(tôi|mình|em)\s+không\s+thể|không\s+thể\s+(hỗ\s+trợ|đề\s+xuất|giúp)|i\s+can(no|')t", re.IGNORECASE)
+RULE_ID = re.compile(r"\b[A-Z][A-Z0-9]*-[A-Za-z0-9]+\b")
+
+
+def evaluate(data: dict[str, Any], rule_ids: set[str] | None = None) -> tuple[list[AITactic], list[str]]:
+    """Schema + biên (Pydantic) rồi ngữ nghĩa: lời giải thích phải nêu mã một luật có thật; không nhận lời từ chối."""
     try:
         out = RedteamOutput.model_validate(data)
     except ValidationError as e:
         return [], [f"Sai tại {'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:10]]
     tactics = out.tactics[:MAX_AI_TACTICS]
-    errors = [f"Thủ đoạn '{t.name}': APP_SCAM phải đặt new_device = false và dormant_days = 0."
-              for t in tactics if t.params.kind == "APP_SCAM" and (t.params.new_device or t.params.dormant_days)]
+    errors = []
+    for t in tactics:
+        if t.params.kind == "APP_SCAM" and (t.params.new_device or t.params.dormant_days):
+            errors.append(f"Thủ đoạn '{t.name}': APP_SCAM phải đặt new_device = false và dormant_days = 0.")
+        if any(REFUSAL.search(x) for x in (t.name, t.rationale_vi, t.counter_rule_vi)):
+            errors.append(f"Thủ đoạn '{t.name}': nội dung là lời từ chối, không phải thủ đoạn để mô phỏng.")
+        elif rule_ids is not None and not set(RULE_ID.findall(t.rationale_vi)) & rule_ids:
+            errors.append(f"Thủ đoạn '{t.name}': rationale_vi phải nêu mã luật đang chạy bị né (ví dụ {sorted(rule_ids)[0]}).")
     return ([] if errors else tactics), errors
 
 
-def from_cache(db: Session, sid: str, key: str) -> tuple[list[AITactic], str] | None:
+def active_ids(rules: list[dict[str, Any]]) -> set[str]:
+    return {r["id"] for r in rules if r["status"] in ("ACTIVE", "CANDIDATE")}
+
+
+def from_cache(db: Session, sid: str, key: str, rule_ids: set[str] | None = None) -> tuple[list[AITactic], str] | None:
     cached = lookup_cache(db, key)
     if cached is None:
         return None
-    tactics, errors = evaluate(cached)
+    tactics, errors = evaluate(cached, rule_ids)
     if errors:
         return None
     call_id = repo.add_ai_call(db, sid, task="redteam", model="cache", prompt_version=REDTEAM_VERSION, prompt_hash="",
@@ -148,7 +163,7 @@ def propose_tactics(
                              prompt_hash=prompt_hash, input_hash=key, error=f"{e.code}: {e}")
             db.commit()
             raise
-        tactics, errors = evaluate(res.data)
+        tactics, errors = evaluate(res.data, active_ids(rules))
         repo.add_ai_call(
             db, sid, id=call_id, task="redteam", model=res.model, prompt_version=REDTEAM_VERSION, prompt_hash=prompt_hash,
             input_hash=key, output=res.data, schema_valid=not errors or bool(tactics), semantic_valid=not errors,

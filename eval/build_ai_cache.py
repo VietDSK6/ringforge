@@ -62,15 +62,54 @@ def build_cache(client, samples: list[str] = SAMPLES) -> tuple[dict, list[str]]:
     return cache, failed
 
 
+def build_redteam_entry(client) -> tuple[str, dict] | None:
+    """Đề xuất red team của AI cho bộ luật seed (như POST /redteam lần đầu của một phiên mới) → (khóa, output)."""
+    from app.ai.redteam_task import active_ids, build_system as rt_system, build_user as rt_user, cache_key as rt_key, evaluate, redteam_schema
+    from app.backtest.redteam import LIBRARY, TacticParams, run_tactic
+
+    pack, rules = seed_pack(), seed_rules()
+    library = [{"name": t["name"], "params": t["params"], "result": run_tactic(TacticParams(**t["params"]), rules, pack)}
+               for t in LIBRARY]
+    errors: list[str] = []
+    for _ in (1, 2):
+        try:
+            res = client.complete_json(rt_system(), rt_user(rules, pack, library, errors or None), redteam_schema(), "rf_redteam")
+        except LLMError:
+            return None
+        tactics, errors = evaluate(res.data, active_ids(rules))
+        if tactics and not errors:
+            return rt_key(rules, pack), res.data
+    return None
+
+
 def main() -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--redteam-only", action="store_true", help="Chỉ thêm/cập nhật đề xuất red team, giữ nguyên cache câu mẫu")
+    args = ap.parse_args()
     client = get_client()
     if not client.available:
         print("Chưa có LLM_API_KEY/LLM_MODEL — không ghi cache (không bao giờ viết tay output AI).")
         return 1
-    cache, failed = build_cache(client)
     out = seed_path(AI_CACHE_FILE)
+    failed: list[str] = []
+    if args.redteam_only:
+        cache = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+    else:
+        cache, failed = build_cache(client)
+        print(f"Đã ghi {cache['_meta']['samples']}/{len(SAMPLES)} câu mẫu.")
+    rt = build_redteam_entry(client)
+    if rt is None:
+        failed.append("red team (bộ luật seed)")
+    else:
+        cache[rt[0]] = rt[1]
+        cache["_meta_redteam"] = {"task": "redteam", "model": getattr(client, "model", "?"),
+                                  "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                                  "tactics": len(rt[1].get("tactics", []))}
+        print(f"Đã ghi đề xuất red team ({len(rt[1].get('tactics', []))} thủ đoạn).")
     out.write_text(json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"Đã ghi {cache['_meta']['samples']}/{len(SAMPLES)} câu mẫu vào {out.relative_to(ROOT)}.")
+    print(f"→ {out.relative_to(ROOT)}")
     for text in failed:
         print(f"  ✗ không ghi được: {text}")
     return 0 if not failed else 2

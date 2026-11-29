@@ -44,7 +44,7 @@ def no_seed_cache(monkeypatch):
 @pytest.fixture
 def no_cache(monkeypatch):
     """Kết quả AI đã lưu theo bộ luật dùng chung giữa các phiên (như compile) → tách khỏi test khác."""
-    monkeypatch.setattr(redteam_api, "from_cache", lambda db, sid, key: None)
+    monkeypatch.setattr(redteam_api, "from_cache", lambda *a, **k: None)
 
 
 def new_sid(c) -> str:
@@ -193,3 +193,14 @@ def test_prompt_injection_tags_in_rule_names_are_neutralized():
                              "when": {"field": "hour", "op": ">=", "value": 0}, "then": {"decision": "MONITOR"}}]
     msg = redteam_task.build_user(rules, seed_pack(), [])
     assert msg.count("</rules>") == 1
+
+
+def test_refusal_or_missing_rule_id_is_invalid():
+    ids = {"FR-01", "FR-04"}
+    refusal = copy.deepcopy(AI_OUT)
+    refusal["tactics"][0]["rationale_vi"] = "Tôi không thể đề xuất bộ tham số nhằm né luật FR-04."
+    assert redteam_task.evaluate(refusal, ids)[1]
+    no_id = copy.deepcopy(AI_OUT)
+    no_id["tactics"][0]["rationale_vi"] = "Chia nhỏ để né ngưỡng."
+    assert redteam_task.evaluate(no_id, ids)[1]
+    assert redteam_task.evaluate(AI_OUT, ids) == (redteam_task.evaluate(AI_OUT, ids)[0], []) and redteam_task.evaluate(AI_OUT, ids)[0]

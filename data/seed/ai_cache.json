@@ -41,6 +41,73 @@
     "status": "OK",
     "unsupported_parts": []
   },
+  "3e82822bf71dc958672a49617a052cf34ebc117015514f49d4a82a638756f19e": {
+    "tactics": [
+      {
+        "counter_rule_vi": "Nếu tổng chi trong ngày từ 15.000.000 đ trở lên và số giao dịch chi trong 24 giờ trước từ 1 trở lên thì yêu cầu xác thực.",
+        "name": "Chia giao dịch dưới ngưỡng trong ngày",
+        "params": {
+          "amount_per_tx": 9000000,
+          "cashout_channel": "P2P",
+          "dormant_days": 0,
+          "forward_delay_minutes": 20,
+          "forward_share_pct": 100,
+          "gap_minutes": 45,
+          "hour": 14,
+          "kind": "APP_SCAM",
+          "n_receivers": 4,
+          "n_victims": 16,
+          "new_device": false,
+          "receiver_age_days": 500,
+          "txs_per_victim": 2,
+          "warmup_transfers": 3
+        },
+        "rationale_vi": "Nhắm vào REG-01 và REG-02: các lệnh riêng lẻ dưới ngưỡng mỗi lần, đồng thời tổng chi trong ngày trên mỗi tài khoản vẫn dưới ngưỡng ngày. FR-03 cũng không áp dụng khi giao dịch ban ngày tới người nhận lâu năm, quen thuộc."
+      },
+      {
+        "counter_rule_vi": "Người nhận mở dưới 90 ngày nhận tiền từ ít nhất 2 người khác nhau trong 60 phút thì giữ lại 2 phút để xác minh.",
+        "name": "Phân tán người gửi qua nhiều tài khoản nhận",
+        "params": {
+          "amount_per_tx": 8000000,
+          "cashout_channel": "P2P",
+          "dormant_days": 0,
+          "forward_delay_minutes": 15,
+          "forward_share_pct": 100,
+          "gap_minutes": 3,
+          "hour": 13,
+          "kind": "APP_SCAM",
+          "n_receivers": 10,
+          "n_victims": 20,
+          "new_device": false,
+          "receiver_age_days": 45,
+          "txs_per_victim": 1,
+          "warmup_transfers": 0
+        },
+        "rationale_vi": "Nhắm vào FR-04: chia người gửi đều qua nhiều tài khoản nhận để số người gửi khác nhau tại từng người nhận thấp hơn điều kiện 30 trong 30 phút. Tài khoản nhận có tuổi đời lâu nên FR-03 không áp dụng."
+      },
+      {
+        "counter_rule_vi": "Tài khoản gửi không hoạt động từ 30 ngày trở lên và số tiền giao dịch từ 5.000.000 đ trở lên thì yêu cầu xác thực.",
+        "name": "Chiếm tài khoản gần ngưỡng ngủ đông",
+        "params": {
+          "amount_per_tx": 8000000,
+          "cashout_channel": "P2P",
+          "dormant_days": 89,
+          "forward_delay_minutes": 20,
+          "forward_share_pct": 100,
+          "gap_minutes": 30,
+          "hour": 14,
+          "kind": "ATO",
+          "n_receivers": 2,
+          "n_victims": 4,
+          "new_device": false,
+          "receiver_age_days": 90,
+          "txs_per_victim": 2,
+          "warmup_transfers": 0
+        },
+        "rationale_vi": "Nhắm vào FR-02: tài khoản không hoạt động chưa đủ 90 ngày, dùng thiết bị quen thuộc và giao dịch ban ngày nên không thỏa các điều kiện kết hợp của luật. Kênh chuyển tiền cá nhân vẫn có thể được dùng để chuyển tiền ra."
+      }
+    ]
+  },
   "5140dbb130269d07d7aadcbee9b37c301bc9d449f84ba42134763b07f24be9d9": {
     "assumptions": [],
     "clarifying_questions": [],
@@ -214,5 +281,11 @@
     "prompt_version": "compile.v1",
     "samples": 5,
     "task": "compile"
+  },
+  "_meta_redteam": {
+    "built_at": "2026-11-29T11:52:38+00:00",
+    "model": "openai/gpt-6-luna",
+    "tactics": 3,
+    "task": "redteam"
   }
 }
