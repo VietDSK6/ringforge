@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -9,6 +10,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 MAX_BODY_BYTES = 64 * 1024  # docs/06 mục 6
+UPLOAD_MAX_BYTES = 2 * 1024 * 1024  # POST /sessions/{sid}/dataset (FR-S10)
+UPLOAD_PATH = re.compile(r"^/sessions/[^/]+/dataset$")
 
 
 def error_body(code: str, message_vi: str, details: Any = None) -> dict[str, Any]:
@@ -52,10 +55,14 @@ def install(app: FastAPI) -> None:
 
     @app.middleware("http")
     async def _limit_body(request: Request, call_next):
+        # Ngoại lệ duy nhất của trần 64 KB: tải CSV giao dịch (FR-S10, đội chốt 29/11) được 2 MB.
+        upload_route = request.method == "POST" and UPLOAD_PATH.match(request.url.path) is not None
+        cap = UPLOAD_MAX_BYTES if upload_route else MAX_BODY_BYTES
         length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+        if length and length.isdigit() and int(length) > cap:
+            limit = f"{cap // (1024 * 1024)} MB" if upload_route else f"{cap // 1024} KB"
             return JSONResponse(
                 status_code=413,
-                content=error_body("VALIDATION_ERROR", f"Dữ liệu gửi lên quá lớn (tối đa {MAX_BODY_BYTES // 1024} KB)."),
+                content=error_body("VALIDATION_ERROR", f"Dữ liệu gửi lên quá lớn (tối đa {limit})."),
             )
         return await call_next(request)
