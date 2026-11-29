@@ -20,7 +20,10 @@ Ngoài 3 demo — dùng như công cụ thật:
 - **Nhập/xuất JSON** bộ luật + Policy Pack (màn Bộ luật), kiểm chứng ngay sau khi nhập.
 - **Policy Pack:** dán mô tả một quy định mới để AI đề xuất bản vá (chỉ đề xuất, người dùng xác nhận sau khi xem tác động); "Sửa bằng AI" cho luật không còn tương thích — mọi bản được chấm theo pack mới (kiểm chứng, hết mốc viết cứng, giữ quan hệ với phạm vi quy định).
 - **Change set + phê duyệt** (màn Duyệt): kiểm chứng lại lúc duyệt, nút phê duyệt khóa khi FAIL; **shadow** trên ngày 7 (ngày không dùng cho backtest); tóm tắt cho người duyệt (AI viết lời, mọi con số được đối chiếu với số liệu hệ thống); **audit** ghi người, AI (model, phiên bản prompt, hash prompt), hệ thống.
-- **API công khai không cần phiên:** `POST /verify`, `POST /backtest`, `GET /catalog`; giới hạn 60 yêu cầu/phút/IP.
+- **Thử phá luật (red team)** (màn Thử phá luật): AI đóng vai kẻ gian, đề xuất thủ đoạn né luật dưới dạng **tham số** cho bộ mô phỏng (chia nhỏ, giãn thời gian ra ngoài cửa sổ, mule lâu năm, làm quen trước…); hệ thống tự sinh giao dịch, chạy đúng bộ luật và tính tiền nạn nhân lọt. Thư viện 7 thủ đoạn chạy không cần AI. Mỗi thủ đoạn AI kèm một câu luật gợi ý để chặn, mở thẳng trong Rule Studio để biên dịch và kiểm chứng như mọi luật khác.
+- **Nhập quy trình viết bằng lời** (màn Bộ luật): dán một đoạn quy trình nội bộ, AI tách thành nhiều luật (mỗi luật kèm câu gốc để đối chiếu), kiểm chứng **cả bộ** — gồm xung đột giữa các luật mới — trước khi thêm vào phiên.
+- **CI/CD thật cho luật như code:** [`tools/ringforge_check.py`](tools/ringforge_check.py) (chỉ thư viện chuẩn Python) + GitHub Action [`ringforge-policy-check`](.github/workflows/ringforge-policy-check.yml): mỗi pull request sửa [`examples/policy-repo/`](examples/policy-repo/README.md) được kiểm chứng Z3, đo tác động so với nhánh gốc và thử phá luật; vi phạm quy định bắt buộc → job đỏ, bình luận phản ví dụ vào PR. Có mẫu workflow cho repo luật riêng dùng API đã deploy.
+- **API công khai không cần phiên:** `POST /verify`, `POST /backtest`, `POST /redteam` (không gọi AI), `GET /catalog`; giới hạn 60 yêu cầu/phút/IP.
 - Guided tour cho cả 3 demo; chế độ dự phòng khi AI không khả dụng (kiểm chứng, sửa tất định, backtest, duyệt không cần AI).
 
 ## Kiến trúc
@@ -136,6 +139,15 @@ curl -s -X POST "$API/backtest" -H 'Content-Type: application/json' -d '{
 }'
 ```
 
+```bash
+# Thử phá luật: 7 thủ đoạn né luật trên bộ luật seed (+ luật gửi lên); không gọi AI
+curl -s -X POST "$API/redteam" -H 'Content-Type: application/json' -d '{}'
+
+# Trong CI: báo cáo Markdown + mã thoát 1 khi bộ luật KHÔNG ĐẠT
+python tools/ringforge_check.py --api "$API" --rules examples/policy-repo/rules \
+  --pack examples/policy-repo/policy_pack.json --report report.md
+```
+
 `verdict`: `PASS` · `PASS_WITH_WARNINGS` · `FAIL` · `UNKNOWN` (Z3 hết thời gian — **không bao giờ coi là đạt**). Muốn lưu trạng thái (Policy Pack, change set, audit): `POST /sessions` rồi dùng `/sessions/{sid}/…`.
 
 ## Dữ liệu
@@ -186,7 +198,7 @@ Nhanh nhất: **New → Blueprint** → chọn repo; Render đọc [`render.yaml
 ## Công cụ AI
 
 - **Dùng khi phát triển:** **Claude Code** (Anthropic, model Claude Opus 5.5) hỗ trợ dựng khung, viết mã, test và tài liệu theo đặc tả trong `docs/`; prompt các phiên làm việc lưu ở [`KICKOFF_PROMPTS.md`](KICKOFF_PROMPTS.md). Mọi thay đổi do đội đọc lại và chịu trách nhiệm.
-- **Dùng trong sản phẩm:** `openai/gpt-6-luna` (dự phòng `openai/gpt-4o-mini`) qua OpenRouter, Chat Completions với Structured Outputs (JSON Schema strict, chỉ định tuyến tới nhà cung cấp hỗ trợ schema); đổi bằng `LLM_PROVIDER`/`LLM_MODEL`/`LLM_MODEL_FALLBACK`. Chốt sau khi chạy `eval/run_tune.py` ngày 27/11 trên 10 câu tune ([`eval/tune_report.md`](eval/tune_report.md)): hợp lệ schema ngay lần đầu 10/10, qua VC-01 10/10, đúng status 10/10, tương đương logic với gold (Z3) 8/9, 2,4–5,2 giây/câu. Kết quả AI cho 4 câu mẫu được ghi sẵn bằng chính model này (`data/seed/ai_cache.json`). Prompt có phiên bản: `compile.v1`, `repair.v1`, `pack_repair.v1`, `interpret.v1`, `summary.v1` (`services/api/app/ai/prompts/`).
+- **Dùng trong sản phẩm:** `openai/gpt-6-luna` (dự phòng `openai/gpt-4o-mini`) qua OpenRouter, Chat Completions với Structured Outputs (JSON Schema strict, chỉ định tuyến tới nhà cung cấp hỗ trợ schema); đổi bằng `LLM_PROVIDER`/`LLM_MODEL`/`LLM_MODEL_FALLBACK`. Chốt sau khi chạy `eval/run_tune.py` ngày 27/11 trên 10 câu tune ([`eval/tune_report.md`](eval/tune_report.md)): hợp lệ schema ngay lần đầu 10/10, qua VC-01 10/10, đúng status 10/10, tương đương logic với gold (Z3) 8/9, 2,4–5,2 giây/câu. Kết quả AI cho 4 câu mẫu được ghi sẵn bằng chính model này (`data/seed/ai_cache.json`). Prompt có phiên bản: `compile.v1`, `compile_many.v1`, `repair.v1`, `pack_repair.v1`, `interpret.v1`, `summary.v1`, `redteam.v1` (`services/api/app/ai/prompts/`). Kết quả AI cho câu mẫu, đoạn quy trình mẫu và red team trên bộ luật seed được ghi sẵn bằng cùng model (`eval/build_ai_cache.py`).
 
 ## Tài sản có sẵn
 

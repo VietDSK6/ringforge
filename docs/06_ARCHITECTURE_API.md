@@ -110,6 +110,9 @@ Dọn dẹp: xóa phiên không hoạt động > 3 ngày (cron đơn giản lúc
 | POST | `/sessions/{sid}/pack/impact` | `{patch}` → luật bị ảnh hưởng, phản ví dụ, thay đổi ma sát | P0 |
 | POST | `/sessions/{sid}/pack/apply` | `{patch}` → pack phiên bản mới | P0 |
 | POST | `/sessions/{sid}/pack/interpret` | `{text}` → T3 patch đề xuất | P1 |
+| POST | `/sessions/{sid}/compile-many` | `{text}` → nhiều luật CANDIDATE (chưa lưu) + câu gốc từng luật (FR-C6, thêm 29/11) | P2 |
+| POST | `/sessions/{sid}/redteam` | `{use_ai}` → thư viện thủ đoạn + tối đa 3 thủ đoạn AI, kết quả mô phỏng do hệ thống tính (FR-S7, thêm 29/11) | P2 |
+| POST | `/redteam` | Công khai, không cần phiên, không gọi AI: thư viện thủ đoạn trên bộ luật gửi lên (dùng cho CI, thêm 29/11) | P2 |
 | POST | `/sessions/{sid}/change-sets` | Tạo change set | P0 |
 | POST | `/sessions/{sid}/change-sets/{id}/decision` | `{approve|reject, note, role}`; từ chối nếu verify FAIL | P0 |
 | POST | `/sessions/{sid}/change-sets/{id}/shadow` | Chạy shadow trên ngày 7 | P1 |
