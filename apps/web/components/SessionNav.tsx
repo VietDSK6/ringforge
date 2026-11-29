@@ -11,6 +11,7 @@ const ITEMS: { href: string; label: string; hint: string; short: string; icon: I
   { href: "policies", label: "Bộ luật", hint: "Luật đang chạy", short: "Bộ luật", icon: "rules" },
   { href: "studio", label: "Rule Studio", hint: "Viết và kiểm luật", short: "Studio", icon: "studio" },
   { href: "compare", label: "So sánh", hint: "Chọn luật ít tổn thất", short: "So sánh", icon: "compare" },
+  { href: "redteam", label: "Thử phá luật", hint: "AI đóng vai kẻ gian", short: "Phá luật", icon: "target" },
   { href: "pack", label: "Policy Pack", hint: "Quy định, ngưỡng", short: "Pack", icon: "pack" },
   { href: "review", label: "Duyệt", hint: "Phê duyệt, nhật ký", short: "Duyệt", icon: "review" },
 ];

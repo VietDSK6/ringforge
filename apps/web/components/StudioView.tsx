@@ -69,7 +69,8 @@ export function StudioView() {
   const search = useSearchParams();
   const router = useRouter();
   const auto = search.get("auto") === "1";
-  const [text, setText] = useState(() => (search.get("demo") === "1" ? DEMO1 : ""));
+  // ?text= : câu luật mang sang từ màn khác (ví dụ luật gợi ý của red team) — vẫn phải biên dịch và kiểm chứng như thường.
+  const [text, setText] = useState(() => (search.get("demo") === "1" ? DEMO1 : (search.get("text") ?? "").slice(0, 1000)));
   const [phase, setPhase] = useState<Phase>("idle");
   const [compiled, setCompiled] = useState<CompileResult | null>(null);
   const [rule, setRule] = useState<Rule | null>(null);

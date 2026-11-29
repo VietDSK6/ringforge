@@ -435,3 +435,58 @@ export interface PackRepairResponse {
   rejected: { source: "ai" | "det"; strategy: string; reason_vi: string }[];
   llm: "used" | "unavailable" | "quota" | "error" | "not_requested" | "not_needed";
 }
+
+// ---------- Red team (FR-S7) ----------
+
+export interface TacticParams {
+  kind: "APP_SCAM" | "ATO";
+  n_victims: number;
+  amount_per_tx: number;
+  txs_per_victim: number;
+  gap_minutes: number;
+  n_receivers: number;
+  receiver_age_days: number;
+  warmup_transfers: number;
+  hour: number;
+  new_device: boolean;
+  dormant_days: number;
+  forward_delay_minutes: number;
+  forward_share_pct: number;
+  cashout_channel: "P2P" | "WITHDRAW" | "MERCHANT_QR";
+}
+
+export type TacticVerdict = "EVADED" | "PARTIAL" | "CAUGHT";
+
+export interface TacticResult {
+  verdict: TacticVerdict;
+  loss_total: number;
+  prevented: number;
+  fn_loss: number;
+  loss_count: number;
+  loss_stopped_count: number;
+  mule_flow_total: number;
+  mule_flow_stopped: number;
+  loss_auth_biometric: number;
+  rules_fired: { rule_id: string; loss_tx: number; mule_tx: number; stops: boolean }[];
+  samples: { loss: Transaction[]; mule: Transaction[] };
+  hold_stop_bp: number;
+  ms: number;
+}
+
+export interface Tactic {
+  id: string;
+  source: "library" | "ai";
+  name: string;
+  rationale_vi: string;
+  counter_rule_vi: string | null;
+  params: TacticParams;
+  result: TacticResult;
+}
+
+export interface RedteamResponse {
+  tactics: Tactic[];
+  ai: { status: "used" | "cache" | "off" | "unavailable" | "quota" | "error" | "invalid"; message_vi: string | null; model?: string; ai_call_id?: string };
+  summary: { tactics: number; evaded: number; partial: number; caught: number; fn_loss_total: number; loss_total: number };
+  rules_active: number;
+  ms: number;
+}

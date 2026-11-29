@@ -1,5 +1,5 @@
 // Client gọi API RingForge. Lỗi API trả về dạng {error_code, message_vi} → ApiError.
-import type { Assumptions, AuditEvent, BacktestResponse, Catalog, ChangeSet, InterpretResult, PackRepairResponse, CompileResult, PackImpact, PatchOp, PolicyPack, RepairResponse, Rule, VerifyReport } from "./types";
+import type { Assumptions, AuditEvent, BacktestResponse, Catalog, ChangeSet, InterpretResult, PackRepairResponse, CompileResult, PackImpact, PatchOp, PolicyPack, RedteamResponse, RepairResponse, Rule, VerifyReport } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
@@ -70,6 +70,7 @@ export const api = {
       `/sessions/${sid}/import`,
       body,
     ),
+  redteam: (sid: string, useAi = true) => post<RedteamResponse>(`/sessions/${sid}/redteam`, { use_ai: useAi }),
   saveRule: (sid: string, rule: Rule | Record<string, unknown>) =>
     request<{ saved: boolean; rule?: Rule }>(`/sessions/${sid}/rules/${String(rule.id)}`, {
       method: "PUT",
