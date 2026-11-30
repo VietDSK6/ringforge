@@ -4,8 +4,8 @@
 
 > RingForge không phát hiện kẻ gian. RingForge phát hiện sai sót trong các chính sách được tạo ra để ngăn kẻ gian.
 
-- **Sản phẩm:** _(link production — điền sau khi deploy)_ · không cần tài khoản.
-- **API công khai:** `<API>/docs` (Swagger, có ví dụ `curl`) · **Video:** _(điền khi có)_
+- **Sản phẩm:** **https://ringforge.ai2p.id.vn** · không cần tài khoản (dự phòng: https://ringforge-two.vercel.app). Bấm **"Xem demo 60 giây"** ở trang đầu để xem Demo 1 tự chạy.
+- **API công khai:** https://api-ringforge.ai2p.id.vn/docs (Swagger, có ví dụ `curl`) · **Video:** _(điền khi có)_
 - Dự thi MoMo Tech Contest 2026. **Toàn bộ dữ liệu là dữ liệu tổng hợp**, không có dữ liệu thật hay PII; Policy Pack là bản giả lập có dẫn nguồn, không phải diễn giải pháp lý chính thức. Đặc tả chi tiết ở [`docs/`](docs/00_README.md).
 
 ## Tính năng và 3 demo
@@ -113,7 +113,7 @@ Không có key LLM, sản phẩm vẫn chạy: biên dịch bằng AI báo khôn
 ## Dùng API
 
 ```bash
-API=http://localhost:8000
+API=https://api-ringforge.ai2p.id.vn   # hoặc http://localhost:8000 khi chạy local
 # Danh mục 21 trường của Policy DSL, toán tử, nhãn tiếng Việt
 curl -s "$API/catalog"
 ```
@@ -176,6 +176,8 @@ python tools/ringforge_check.py --api "$API" --rules examples/policy-repo/rules 
 - Không RBAC: vai "người đề xuất"/"người duyệt" chỉ mô phỏng.
 
 ## Deploy
+
+Bản đang chạy: web trên Vercel (`ringforge.ai2p.id.vn`, DNS Cloudflare, CNAME chế độ DNS only), API trên Render (Docker, Singapore, `api-ringforge.ai2p.id.vn`), Postgres trên Neon (Singapore), UptimeRobot ping `/health` mỗi 5 phút.
 
 Thứ tự: deploy API → lấy URL API → deploy web với URL đó → lấy domain web → cập nhật `CORS_ORIGINS` của API.
 
