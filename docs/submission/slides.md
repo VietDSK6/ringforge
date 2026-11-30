@@ -11,7 +11,7 @@ Quy ước: mọi con số dưới đây do hệ thống tính trên dữ liệu
 ## 1. Tiêu đề
 
 - **Chữ:** RingForge — kiểm chứng luật chống gian lận trước khi bật.
-  Dòng phụ: Chủ đề An ninh mạng (chính) · Chống lừa đảo · Trợ lý AI. Người dùng: đội vận hành rủi ro ở ví điện tử / ngân hàng số. Tên đội **[CHỜ]**.
+  Dòng phụ: Chủ đề An ninh mạng (chính) · Chống lừa đảo · Trợ lý AI. Người dùng: đội vận hành rủi ro ở ví điện tử / ngân hàng số. Tên đội: **AI2P**.
 - **Hình:** ảnh Landing (tiêu đề + 3 thẻ demo).
 - **Nói:** "Mỗi luật chống gian lận mới có thể vô tình tắt một lớp bảo vệ bắt buộc. RingForge bắt lỗi đó trước khi luật được bật."
 
