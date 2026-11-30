@@ -5,6 +5,7 @@ services:
     name: ringforge-api
     runtime: docker
     plan: free # Free ngủ sau 15 phút không có request → bật UptimeRobot ping /health mỗi 5 phút (README mục Deploy)
+    region: singapore # gần Việt Nam nhất; Neon cũng chọn Singapore (aws-ap-southeast-1)
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: . # image cần data/seed/ ở gốc repo
     healthCheckPath: /health
