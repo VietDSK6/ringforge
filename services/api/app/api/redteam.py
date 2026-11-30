@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.openapi_meta import TAG_PUBLIC, TAG_REDTEAM
 from app.ai.client import LLMError, get_client
 from app.ai.redteam_task import AITactic, active_ids, cache_key, from_cache, propose_tactics
 from app.backtest.metrics import Assumptions
@@ -17,7 +18,7 @@ from app.config import settings
 from app.store import repo
 from app.store.db import get_db
 
-router = APIRouter(prefix="/sessions", tags=["redteam"])
+router = APIRouter(prefix="/sessions", tags=[TAG_REDTEAM])
 Db = Annotated[Session, Depends(get_db)]
 
 AI_STATUS_VI = {
@@ -58,7 +59,7 @@ def _ai(db: Session, sid: str, rules, pack, library) -> tuple[str, list[AITactic
     return "used", tactics, {"ai_call_id": call_id, "model": model}
 
 
-@router.post("/{sid}/redteam", summary="Red team: mô phỏng thủ đoạn né luật (thư viện + AI đề xuất) và đo bộ luật chặn được gì")
+@router.post("/{sid}/redteam", summary="Chạy red team", description="Red team: mô phỏng thủ đoạn né luật (thư viện + AI đề xuất) và đo bộ luật chặn được gì.")
 def redteam_session(sid: str, req: RedteamRequest, db: Db) -> dict[str, Any]:
     started = time.perf_counter_ns()
     repo.get_session(db, sid)
@@ -97,7 +98,7 @@ def redteam_session(sid: str, req: RedteamRequest, db: Db) -> dict[str, Any]:
 
 # ---------- công khai, không cần phiên (dùng cho CI) ----------
 
-public_router = APIRouter(tags=["public — không cần phiên"])
+public_router = APIRouter(tags=[TAG_PUBLIC])
 
 
 class PublicRedteamRequest(BaseModel):
@@ -107,7 +108,7 @@ class PublicRedteamRequest(BaseModel):
     assumptions: Assumptions = Field(default_factory=Assumptions)
 
 
-@public_router.post("/redteam", summary="Red team không cần phiên: chạy thư viện thủ đoạn né luật trên bộ luật gửi lên (không gọi AI)")
+@public_router.post("/redteam", summary="Red team", description="Red team không cần phiên: chạy thư viện thủ đoạn né luật trên bộ luật gửi lên (không gọi AI).")
 def post_redteam(req: PublicRedteamRequest) -> dict[str, Any]:
     from app.data.loader import seed_pack, seed_rules
     from app.dsl.validator import check_pack, check_rules

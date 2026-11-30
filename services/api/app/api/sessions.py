@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.openapi_meta import TAG_SESSIONS, ok
 from app.ai import compile_many_task
 from app.ai.client import LLMError, get_client
 from app.ai.repair_task import propose_repairs
@@ -26,7 +27,7 @@ from app.verify.det_repair import deterministic_repair
 from app.verify.grounding import ground_findings
 from app.verify.repair import evaluate, rank_key
 
-router = APIRouter(prefix="/sessions", tags=["sessions"])
+router = APIRouter(prefix="/sessions", tags=[TAG_SESSIONS])
 Db = Annotated[Session, Depends(get_db)]
 
 MAX_VARIANTS = 4
@@ -50,19 +51,19 @@ def vc01_report(issues: list[Issue]) -> dict[str, Any]:
 # ---------- phiên ----------
 
 
-@router.post("", summary="Tạo phiên sandbox mới từ dữ liệu seed")
+@router.post("", summary="Tạo phiên", description="Tạo phiên sandbox mới từ dữ liệu seed.", responses=ok("create_session", "Phiên mới; dùng `session_id` cho các endpoint /sessions/{sid}/…"))
 def create_session(db: Db) -> dict[str, Any]:
     s = repo.create_session(db)
     return {"session_id": s.id, "pack_version": repo.current_pack(db, s.id)["version"], "rules": len(repo.current_rules(db, s.id))}
 
 
-@router.post("/{sid}/reset", summary="Đưa phiên về trạng thái seed")
+@router.post("/{sid}/reset", summary="Đặt lại phiên", description="Đưa phiên về trạng thái seed.")
 def reset_session(sid: str, db: Db) -> dict[str, Any]:
     repo.reset_session(db, sid)
     return {"session_id": sid, "reset": True}
 
 
-@router.get("/{sid}/pack", summary="Policy Pack hiện hành của phiên")
+@router.get("/{sid}/pack", summary="Policy Pack hiện hành", description="Policy Pack hiện hành của phiên.")
 def get_pack(sid: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -73,7 +74,7 @@ def get_pack(sid: str, db: Db) -> dict[str, Any]:
     }
 
 
-@router.get("/{sid}/rules", summary="Luật hiện hành + candidate (kèm câu tiếng Việt)")
+@router.get("/{sid}/rules", summary="Danh sách luật", description="Luật hiện hành + candidate (kèm câu tiếng Việt).")
 def get_rules(sid: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -81,7 +82,7 @@ def get_rules(sid: str, db: Db) -> dict[str, Any]:
     return {"pack_version": pack["version"], "rules": [with_sentence(r, pack) for r in repo.current_rules(db, sid)]}
 
 
-@router.put("/{sid}/rules/{rule_id}", summary="Lưu phiên bản mới của một luật")
+@router.put("/{sid}/rules/{rule_id}", summary="Lưu luật", description="Lưu phiên bản mới của một luật.")
 def put_rule(sid: str, rule_id: str, rule: Annotated[dict[str, Any], Body()], db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -92,7 +93,7 @@ def put_rule(sid: str, rule_id: str, rule: Annotated[dict[str, Any], Body()], db
     return {"saved": True, "rule": with_sentence(saved, pack)}
 
 
-@router.get("/{sid}/audit", summary="Nhật ký thao tác của phiên")
+@router.get("/{sid}/audit", summary="Nhật ký audit", description="Nhật ký thao tác của phiên.")
 def get_audit(sid: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     db.commit()
@@ -112,7 +113,7 @@ class CompileRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT, description="Yêu cầu luật bằng tiếng Việt")
 
 
-@router.post("/{sid}/compile", summary="Biên dịch yêu cầu tiếng Việt thành luật DSL (AI đề xuất, server kiểm VC-01)")
+@router.post("/{sid}/compile", summary="Biên dịch tiếng Việt → luật", description="Biên dịch yêu cầu tiếng Việt thành luật DSL (AI đề xuất, server kiểm VC-01).")
 def compile_session(sid: str, req: CompileRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -141,7 +142,7 @@ class CompileManyRequest(BaseModel):
     text: str = Field(min_length=1, max_length=compile_many_task.MAX_TEXT, description="Đoạn quy trình/bộ luật tiếng Việt (nhiều quy tắc)")
 
 
-@router.post("/{sid}/compile-many", summary="Biên dịch một đoạn quy trình tiếng Việt thành nhiều luật DSL (FR-C6); chưa lưu, kiểm chứng cả bộ trước")
+@router.post("/{sid}/compile-many", summary="Biên dịch quy trình → nhiều luật", description="Biên dịch một đoạn quy trình tiếng Việt thành nhiều luật DSL (FR-C6); chưa lưu, kiểm chứng cả bộ trước.")
 def compile_many_session(sid: str, req: CompileManyRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -173,7 +174,7 @@ class SessionVerifyRequest(BaseModel):
     rules: list[dict[str, Any]] = Field(default_factory=list, max_length=20, description="Luật mới/đổi; cùng id thì thay luật hiện hành")
 
 
-@router.post("/{sid}/verify", summary="Kiểm chứng toàn bộ bộ luật của phiên cùng các luật thay đổi (FR-V2)")
+@router.post("/{sid}/verify", summary="Kiểm chứng bộ luật của phiên", description="Kiểm chứng toàn bộ bộ luật của phiên cùng các luật thay đổi (FR-V2).")
 def verify_session(sid: str, req: SessionVerifyRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -214,7 +215,7 @@ def _det_proposal(original: dict[str, Any], findings: list[dict[str, Any]], pack
     }
 
 
-@router.post("/{sid}/repair", summary="Đề xuất bản sửa đã kiểm chứng lại + backtest (AI và tất định)")
+@router.post("/{sid}/repair", summary="Đề xuất bản sửa", description="Đề xuất bản sửa đã kiểm chứng lại + backtest (AI và tất định).")
 def repair_session(sid: str, req: RepairRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -335,7 +336,7 @@ def _apply_changes(base: list[dict[str, Any]], changes: list[RuleChange], pack: 
     return rules, issues
 
 
-@router.post("/{sid}/backtest", summary="Backtest bộ luật hiện hành và các phương án (L_net, phân rã kịch bản)")
+@router.post("/{sid}/backtest", summary="Backtest & so sánh phương án", description="Backtest bộ luật hiện hành và các phương án (L_net, phân rã kịch bản).")
 def backtest_session(sid: str, req: BacktestRequest, db: Db) -> dict[str, Any]:
     started = time.perf_counter_ns()
     repo.get_session(db, sid)

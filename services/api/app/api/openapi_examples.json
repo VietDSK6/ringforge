@@ -1,0 +1,318 @@
+{
+  "catalog": {
+    "dsl_version": "rf-dsl/0.1",
+    "fields": [
+      {
+        "name": "amount",
+        "type": "int",
+        "label_vi": "số tiền",
+        "ops": [
+          ">",
+          ">=",
+          "<",
+          "<=",
+          "==",
+          "!=",
+          "between"
+        ],
+        "available_at_decision": true,
+        "min": 1,
+        "max": 500000000,
+        "unit": "VND"
+      },
+      {
+        "name": "channel",
+        "type": "enum",
+        "label_vi": "kênh",
+        "ops": [
+          "==",
+          "!=",
+          "in",
+          "not_in"
+        ],
+        "available_at_decision": true,
+        "values": [
+          "P2P",
+          "MERCHANT_QR",
+          "TOPUP",
+          "WITHDRAW",
+          "BILL"
+        ],
+        "value_labels_vi": {
+          "P2P": "chuyển tiền cá nhân",
+          "MERCHANT_QR": "thanh toán QR",
+          "TOPUP": "nạp tiền điện thoại",
+          "WITHDRAW": "rút tiền",
+          "BILL": "thanh toán hóa đơn"
+        }
+      }
+    ],
+    "decisions": [
+      "ALLOW",
+      "MONITOR",
+      "HOLD",
+      "BLOCK"
+    ],
+    "auth_levels": [
+      "NONE",
+      "OTP",
+      "BIOMETRIC"
+    ],
+    "ops_by_type": {
+      "int": [
+        ">",
+        ">=",
+        "<",
+        "<=",
+        "==",
+        "!=",
+        "between"
+      ],
+      "bool": [
+        "==",
+        "!="
+      ],
+      "enum": [
+        "==",
+        "!=",
+        "in",
+        "not_in"
+      ]
+    },
+    "limits": {
+      "max_depth": 6,
+      "max_leaves": 20
+    }
+  },
+  "verify": {
+    "verdict": "FAIL",
+    "ms": 468,
+    "checked": {
+      "rules": [
+        "REG-01",
+        "REG-02",
+        "FR-01",
+        "FR-02",
+        "FR-03",
+        "FR-04",
+        "FX-01",
+        "LG-07",
+        "LG-09",
+        "DRAFT-0001"
+      ],
+      "invariants": [
+        "INV-AUTH-01",
+        "INV-AUTH-02",
+        "INV-CX-01"
+      ],
+      "pack_version": "2026.11-sim.1"
+    },
+    "checks": [
+      {
+        "code": "VC-04",
+        "severity": "ERROR",
+        "invariant": "INV-AUTH-01",
+        "status": "VIOLATED",
+        "message_vi": "Vi phạm INV-AUTH-01: có giao dịch (số tiền lớn hơn ngưỡng sinh trắc học/lần (hiện 10.000.000 đ)) đi qua mà không cần sinh trắc học do luật miễn trừ DRAFT-0001.",
+        "blamed_rules": [
+          "DRAFT-0001"
+        ],
+        "counterexample": {
+          "amount": 10000001,
+          "channel": "P2P",
+          "hour": 10,
+          "daily_total_after": 10000001,
+          "is_new_device": false,
+          "sender_account_age_days": 400,
+          "sender_dormant_days": 0,
+          "sender_kyc_level": "FULL",
+          "sender_inbound_amount_60m": 0,
+          "sender_distinct_inbound_60m": 0,
+          "sender_outbound_ratio_60m_pct": 0,
+          "sender_outbound_count_24h": 0,
+          "receiver_account_age_days": 400,
+          "receiver_is_verified_merchant": false,
+          "receiver_is_familiar": true,
+          "receiver_inbound_count_15m": 0,
+          "receiver_distinct_senders_15m": 0,
+          "receiver_inbound_count_30m": 0,
+          "receiver_distinct_senders_30m": 0,
+          "receiver_inbound_count_60m": 0,
+          "receiver_distinct_senders_60m": 0
+        },
+        "outcome": {
+          "decision": "ALLOW",
+          "auth": "NONE"
+        },
+        "grounding": {
+          "tx_count": 90,
+          "amount_sum": 1820410000,
+          "by_scenario": {
+            "S4_FAMILIAR_HIGH": {
+              "label_vi": "Khách thân thiết chuyển lớn",
+              "count": 90,
+              "amount_sum": 1820410000
+            }
+          },
+          "by_label": {
+            "LEGIT": 90
+          },
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "note_vi": "Trong 6 ngày dữ liệu tổng hợp: 90 giao dịch · 1.820.410.000 đ lẽ ra phải xác thực sinh trắc học nhưng sẽ không bị yêu cầu.",
+          "region": {
+            "all": [
+              {
+                "field": "amount",
+                "op": ">",
+                "value": {
+                  "param": "biometric_per_tx_threshold"
+                }
+              },
+              {
+                "all": [
+                  {
+                    "field": "sender_account_age_days",
+                    "op": ">",
+                    "value": 365
+                  },
+                  {
+                    "field": "receiver_is_familiar",
+                    "op": "==",
+                    "value": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "code": "VC-05",
+        "severity": "WARN",
+        "status": "REDUNDANT",
+        "redundant": "LG-09",
+        "covered_by": "FR-01",
+        "message_vi": "Luật LG-09 thừa: mọi giao dịch nó khớp đều đã được FR-01 xử lý ở mức bằng hoặc chặt hơn."
+      }
+    ],
+    "rules_vi": {
+      "REG-01": "NẾU số tiền lớn hơn ngưỡng sinh trắc học/lần (hiện 10.000.000 đ) THÌ yêu cầu sinh trắc học",
+      "FX-01": "NẾU người nhận là merchant đã xác minh VÀ kênh là thanh toán QR VÀ số tiền không quá mức thanh toán merchant nhỏ (hiện 2.000.000 đ) THÌ cho qua",
+      "DRAFT-0001": "NẾU tuổi tài khoản gửi lớn hơn 365 ngày VÀ người nhận quen THÌ miễn xác thực bổ sung"
+    }
+  },
+  "backtest": {
+    "result": {
+      "l_net": 369852695,
+      "fn_loss": 369845000,
+      "review_cost": 0,
+      "churn_loss": 7695,
+      "loss_total": 462110000,
+      "prevented": 92265000,
+      "loss_count": 72,
+      "loss_stopped_count": 28,
+      "recall_amount_bp": 1996,
+      "recall_count_bp": 3888,
+      "legit_count": 16766,
+      "fp_hold": 114,
+      "fp_block": 0,
+      "fp_rate_bp": 67,
+      "mule_flow_stopped": 172032931,
+      "mule_flow_total": 546632319,
+      "friction_biometric": 204,
+      "friction_otp": 0,
+      "compliance_exposure": [
+        {
+          "invariant": "INV-AUTH-01",
+          "count": 0,
+          "amount_sum": 0
+        },
+        {
+          "invariant": "INV-AUTH-02",
+          "count": 0,
+          "amount_sum": 0
+        },
+        {
+          "invariant": "INV-CX-01",
+          "count": 0,
+          "amount_sum": 0
+        }
+      ],
+      "valid": true,
+      "by_scenario": {
+        "S1_MULE": {
+          "label_vi": "Mạng mule",
+          "count": 161,
+          "l_net": 259140000,
+          "fn_loss": 259140000,
+          "review_cost": 0,
+          "churn_loss": 0,
+          "loss_total": 334540000,
+          "prevented": 75400000,
+          "loss_count": 53,
+          "loss_stopped_count": 23,
+          "recall_amount_bp": 2253,
+          "recall_count_bp": 4339,
+          "legit_count": 0,
+          "fp_hold": 0,
+          "fp_block": 0,
+          "fp_rate_bp": null,
+          "mule_flow_stopped": 172032931,
+          "mule_flow_total": 546632319
+        }
+      },
+      "n_tx": 16946,
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "assumptions": {
+        "hold_stop_bp": 5000,
+        "monitor_stop_bp": 0,
+        "c_review_block": 30000,
+        "c_review_hold": 0,
+        "churn_hold_bp": 500,
+        "churn_block_bp": 3000,
+        "margin_bp": 50
+      },
+      "ms": 10
+    },
+    "baseline_seed": {
+      "l_net": 445252695,
+      "fn_loss": 445245000,
+      "review_cost": 0,
+      "churn_loss": 7695,
+      "fp_hold": 114,
+      "fp_block": 0,
+      "valid": true
+    },
+    "delta_vs_seed": {
+      "l_net": -75400000,
+      "fn_loss": -75400000,
+      "review_cost": 0,
+      "churn_loss": 0,
+      "prevented": 75400000,
+      "fp_hold": 0,
+      "fp_block": 0,
+      "friction_biometric": 0,
+      "mule_flow_stopped": 149453825
+    },
+    "ms": 24
+  },
+  "create_session": {
+    "session_id": "4ebf3c2a-0413-4306-a017-a3af81013abd",
+    "pack_version": "2026.11-sim.1",
+    "rules": 9
+  }
+}

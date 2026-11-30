@@ -10,6 +10,7 @@ from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.api.openapi_meta import TAG_IO
 from app.api.errors import AppError
 from app.data.loader import transactions
 from app.dsl.catalog import DSL_VERSION
@@ -20,7 +21,7 @@ from app.store.db import get_db
 from app.verify.checks import verify_rules
 from app.verify.grounding import ground_findings
 
-router = APIRouter(prefix="/sessions", tags=["import-export"])
+router = APIRouter(prefix="/sessions", tags=[TAG_IO])
 Db = Annotated[Session, Depends(get_db)]
 
 EXPORT_FORMAT = "ringforge-export/1"
@@ -44,7 +45,7 @@ EXAMPLE_RULE = {
 EXAMPLES = {"merge": {"summary": "Thêm một luật của bạn vào bộ luật đang chạy", "value": {"mode": "merge", "rules": [EXAMPLE_RULE]}}}
 
 
-@router.get("/{sid}/export", summary="Xuất bộ luật + Policy Pack hiện hành (JSON, nhập lại được)")
+@router.get("/{sid}/export", summary="Xuất JSON", description="Xuất bộ luật + Policy Pack hiện hành (JSON, nhập lại được).")
 def export(sid: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -60,7 +61,7 @@ def export(sid: str, db: Db) -> dict[str, Any]:
     }
 
 
-@router.post("/{sid}/import", summary="Nhập bộ luật và/hoặc Policy Pack JSON rồi kiểm chứng ngay")
+@router.post("/{sid}/import", summary="Nhập JSON", description="Nhập bộ luật và/hoặc Policy Pack JSON rồi kiểm chứng ngay.")
 def import_(sid: str, req: Annotated[ImportRequest, Body(openapi_examples=EXAMPLES)], db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     if req.rules is None and req.policy_pack is None:

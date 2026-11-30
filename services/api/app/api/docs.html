@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RingForge API — Tài liệu</title>
+  <meta name="description" content="Tài liệu API RingForge: kiểm chứng hình thức (Z3) và backtest tài chính cho bộ luật chống gian lận." />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318181d'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%238eacff' stroke-width='3.5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Cùng hệ màu với apps/web/app/globals.css. Scalar đặt .light-mode / .dark-mode trên body. */
+    :root {
+      --rf-header-h: 56px;
+      --scalar-custom-header-height: var(--rf-header-h);
+      --rf-bg: #ffffff;
+      --rf-fg: #18181d;
+      --rf-muted: #5c5c68;
+      --rf-border: #e3e3e8;
+      --rf-sunken: #f1f1f3;
+      --rf-accent: #2348b3;
+      --rf-accent-soft: #eaf0fd;
+      --rf-pass: #0d7348;
+      --rf-warn: #8f5200;
+      --rf-fail: #be1f2b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.light-mode) {
+        --rf-bg: #16161a; --rf-fg: #ececef; --rf-muted: #a0a0ab; --rf-border: #2a2a31; --rf-sunken: #1c1c21;
+        --rf-accent: #8eacff; --rf-accent-soft: #18213a; --rf-pass: #5ad6a0; --rf-warn: #f3bb55; --rf-fail: #ff8389;
+      }
+    }
+    body.light-mode {
+      --rf-bg: #ffffff; --rf-fg: #18181d; --rf-muted: #5c5c68; --rf-border: #e3e3e8; --rf-sunken: #f1f1f3;
+      --rf-accent: #2348b3; --rf-accent-soft: #eaf0fd; --rf-pass: #0d7348; --rf-warn: #8f5200; --rf-fail: #be1f2b;
+    }
+    body.dark-mode {
+      --rf-bg: #16161a; --rf-fg: #ececef; --rf-muted: #a0a0ab; --rf-border: #2a2a31; --rf-sunken: #1c1c21;
+      --rf-accent: #8eacff; --rf-accent-soft: #18213a; --rf-pass: #5ad6a0; --rf-warn: #f3bb55; --rf-fail: #ff8389;
+    }
+    html, body { margin: 0; background: var(--rf-bg); color: var(--rf-fg); }
+    body { font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; }
+
+    .rf-header {
+      position: sticky; top: 0; z-index: 1000;
+      height: var(--rf-header-h); box-sizing: border-box;
+      display: flex; align-items: center; gap: 12px;
+      padding: 0 16px;
+      background: var(--rf-bg); border-bottom: 1px solid var(--rf-border);
+      font-size: 14px;
+    }
+    .rf-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--rf-fg); text-decoration: none; min-height: 44px; }
+    .rf-word { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+    .rf-pill {
+      font: 600 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.04em;
+      padding: 4px 6px; border-radius: 5px; background: var(--rf-accent-soft); color: var(--rf-accent);
+    }
+    .rf-ver { font: 400 12px/1 "IBM Plex Mono", ui-monospace, monospace; color: var(--rf-muted); }
+    .rf-status {
+      display: inline-flex; align-items: center; gap: 7px; margin-left: 8px;
+      padding: 5px 10px; border: 1px solid var(--rf-border); border-radius: 999px;
+      color: var(--rf-muted); font-size: 12.5px; white-space: nowrap;
+    }
+    .rf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rf-muted); flex: none; }
+    .rf-status[data-state="ok"] .rf-dot { background: var(--rf-pass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rf-pass) 22%, transparent); }
+    .rf-status[data-state="degraded"] .rf-dot { background: var(--rf-warn); }
+    .rf-status[data-state="down"] .rf-dot { background: var(--rf-fail); }
+    .rf-spacer { flex: 1; }
+    .rf-nav { display: flex; align-items: center; gap: 4px; }
+    .rf-link {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border-radius: 6px;
+      color: var(--rf-muted); text-decoration: none; font-weight: 500;
+    }
+    .rf-link:hover { color: var(--rf-fg); background: var(--rf-sunken); }
+    .rf-link:focus-visible, .rf-brand:focus-visible, .rf-cta:focus-visible { outline: 2px solid var(--rf-accent); outline-offset: 2px; }
+    .rf-cta {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; margin-left: 6px; border-radius: 6px;
+      background: var(--rf-fg); color: var(--rf-bg); text-decoration: none; font-weight: 600;
+    }
+    .rf-cta:hover { opacity: 0.88; }
+    .rf-cta svg, .rf-link svg { width: 14px; height: 14px; }
+    @media (max-width: 760px) {
+      .rf-ver, .rf-nav .rf-link, .rf-status-text { display: none; }
+      .rf-status { padding: 6px; margin-left: 2px; }
+    }
+    #rf-loading {
+      display: grid; place-items: center; height: calc(100vh - var(--rf-header-h));
+      color: var(--rf-muted); font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header class="rf-header">
+    <a class="rf-brand" href="./docs" aria-label="RingForge API — về đầu trang">
+      <span class="rf-word">RingForge</span>
+      <span class="rf-pill">API</span>
+    </a>
+    <span class="rf-ver">v__VERSION__</span>
+    <span class="rf-status" id="rf-status" data-state="pending" role="status" aria-live="polite" title="Tình trạng dịch vụ (GET /health)">
+      <span class="rf-dot" aria-hidden="true"></span>
+      <span class="rf-status-text">Đang kiểm tra…</span>
+    </span>
+    <span class="rf-spacer"></span>
+    <nav class="rf-nav" aria-label="Liên kết">
+      <a class="rf-link" href="./openapi.json" target="_blank" rel="noopener">OpenAPI JSON</a>
+      <a class="rf-link" href="./swagger">Swagger UI</a>
+      <a class="rf-cta" href="__WEB_URL__" target="_blank" rel="noopener">
+        Mở ứng dụng
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg>
+      </a>
+    </nav>
+  </header>
+
+  <div id="app"><div id="rf-loading">Đang tải tài liệu…</div></div>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@__SCALAR_VERSION__/dist/browser/standalone.js"
+    integrity="__SCALAR_SRI__"
+    crossorigin="anonymous"></script>
+  <script>
+    (function () {
+      // Tình trạng dịch vụ — trên Render Free máy có thể đang ngủ, lần đầu mất vài chục giây.
+      var el = document.getElementById("rf-status");
+      var text = el.querySelector(".rf-status-text");
+      function set(state, label, title) { el.dataset.state = state; text.textContent = label; if (title) el.title = title; }
+      fetch("./health", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (h) {
+          var z3 = "Z3 " + String(h.z3_version || "").split(".").slice(0, 2).join(".");
+          if (h.llm === "ready") set("ok", "Hoạt động · " + z3 + " · AI sẵn sàng");
+          else set("degraded", "Hoạt động · " + z3 + " · AI dự phòng", "LLM chưa cấu hình hoặc lỗi: tác vụ AI dùng kết quả đã lưu; kiểm chứng và backtest không bị ảnh hưởng.");
+        })
+        .catch(function () { set("down", "Không kết nối được"); });
+
+      var css = `
+        .light-mode {
+          --scalar-background-1: #ffffff;
+          --scalar-background-2: #f7f7f8;
+          --scalar-background-3: #ececef;
+          --scalar-background-accent: #eaf0fd;
+          --scalar-color-1: #18181d;
+          --scalar-color-2: #5c5c68;
+          --scalar-color-3: #6e6e7a;
+          --scalar-color-accent: #2348b3;
+          --scalar-border-color: #e3e3e8;
+          --scalar-color-green: #0d7348;
+          --scalar-color-red: #be1f2b;
+          --scalar-color-yellow: #8f5200;
+          --scalar-color-blue: #2348b3;
+          --scalar-color-orange: #b54708;
+          --scalar-color-purple: #6941c6;
+          --scalar-color-query: #0e7490;
+          --scalar-link-color: #2348b3;
+          --scalar-link-color-hover: #1a3a96;
+          --scalar-button-1: #18181d;
+          --scalar-button-1-hover: #34343c;
+          --scalar-button-1-color: #ffffff;
+          --scalar-color-alert: #8f5200;
+          --scalar-color-danger: #be1f2b;
+          --scalar-background-alert: #fdf3df;
+          --scalar-background-danger: #fdeced;
+          --scalar-tooltip-background: #18181d;
+          --scalar-tooltip-color: #ffffff;
+        }
+        .dark-mode {
+          --scalar-background-1: #0e0e11;
+          --scalar-background-2: #16161a;
+          --scalar-background-3: #1f1f25;
+          --scalar-background-accent: #18213a;
+          --scalar-color-1: #ececef;
+          --scalar-color-2: #a0a0ab;
+          --scalar-color-3: #83838f;
+          --scalar-color-accent: #8eacff;
+          --scalar-border-color: #2a2a31;
+          --scalar-color-green: #5ad6a0;
+          --scalar-color-red: #ff8389;
+          --scalar-color-yellow: #f3bb55;
+          --scalar-color-blue: #8eacff;
+          --scalar-color-orange: #ffa36b;
+          --scalar-color-purple: #c4b0ff;
+          --scalar-color-query: #67d4e0;
+          --scalar-link-color: #8eacff;
+          --scalar-link-color-hover: #a9c0ff;
+          --scalar-button-1: #ececef;
+          --scalar-button-1-hover: #ffffff;
+          --scalar-button-1-color: #16161a;
+          --scalar-color-alert: #f3bb55;
+          --scalar-color-danger: #ff8389;
+          --scalar-background-alert: #2d2210;
+          --scalar-background-danger: #331418;
+          --scalar-tooltip-background: #ececef;
+          --scalar-tooltip-color: #16161a;
+        }
+        .light-mode, .dark-mode {
+          --scalar-font: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+          --scalar-font-code: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+          --scalar-radius: 6px;
+          --scalar-radius-lg: 8px;
+          --scalar-radius-xl: 10px;
+          --scalar-sidebar-background-1: var(--scalar-background-2);
+          --scalar-sidebar-color-1: var(--scalar-color-1);
+          --scalar-sidebar-color-2: var(--scalar-color-2);
+          --scalar-sidebar-border-color: var(--scalar-border-color);
+          --scalar-sidebar-item-hover-background: var(--scalar-background-3);
+          --scalar-sidebar-item-hover-color: var(--scalar-color-1);
+          --scalar-sidebar-item-active-background: var(--scalar-background-accent);
+          --scalar-sidebar-color-active: var(--scalar-color-accent);
+          --scalar-sidebar-indent-border: var(--scalar-border-color);
+          --scalar-sidebar-indent-border-hover: var(--scalar-color-3);
+          --scalar-sidebar-indent-border-active: var(--scalar-color-accent);
+          --scalar-sidebar-search-background: var(--scalar-background-1);
+          --scalar-sidebar-search-color: var(--scalar-color-3);
+          --scalar-sidebar-search-border-color: var(--scalar-border-color);
+        }
+        .scalar-app .markdown table { font-variant-numeric: tabular-nums; }
+        .scalar-app .markdown blockquote { border-left-color: var(--scalar-color-accent); }
+      `;
+
+      // Giao diện Scalar bằng tiếng Việt (phần chưa dịch dùng tiếng Anh mặc định).
+      var vi = {
+        common: { description: "Mô tả", httpMethod: "Phương thức HTTP", path: "Đường dẫn", copyDefault: "Chép giá trị mặc định", copyExample: "Chép ví dụ" },
+        search: {
+          label: "Tìm kiếm", inputLabel: "Nhập từ khóa", open: "Mở tìm kiếm", placeholder: "Tìm endpoint, trường…", clear: "Xóa",
+          noResults: "Không tìm thấy kết quả", keyboardShortcut: "Phím tắt:", results: "Kết quả tìm kiếm", navigate: "Di chuyển", select: "Chọn",
+          instructions: "Dùng phím mũi tên để di chuyển, Enter để chọn, gõ để lọc",
+          entryHeading: "Mục", entryOperation: "Endpoint", entryTag: "Nhóm", entryTagGroup: "Nhóm lớn"
+        },
+        navigation: {
+          introduction: "Giới thiệu", closeGroup: "Thu gọn", closeMenu: "Đóng menu", openGroup: "Mở rộng", openMenu: "Mở menu",
+          operations: "Endpoint", endpoints: "Endpoint nhóm {name}", showAllEndpoints: "Xem mọi endpoint nhóm {name}",
+          sidebarFor: "Thanh bên của {name}", mainContent: "Tài liệu API {name}", collapsed: "Đã thu gọn"
+        },
+        server: { label: "Máy chủ", select: "Chọn máy chủ" },
+        clientLibraries: { heading: "Ngôn ngữ mẫu", more: "Thêm", selectAll: "Chọn trong mọi client", searchLabel: "Tìm client", changeClient: "Đổi ngôn ngữ mã mẫu" },
+        operation: {
+          codeSampleUnavailable: "Không có mã mẫu cho ví dụ này.", codeSample: "Mã mẫu", body: "Body", cookies: "Cookie", headers: "Header",
+          pathParameters: "Tham số đường dẫn", queryParameters: "Tham số truy vấn", requestBody: "Body yêu cầu", responses: "Phản hồi",
+          testRequest: "Thử gọi", selectedContentType: "Kiểu nội dung"
+        },
+        response: { exampleResponses: "Ví dụ phản hồi", noBody: "Không có body", showSchema: "Xem schema", status: "Trạng thái" },
+        schema: {
+          example: "Ví dụ", examples: "Ví dụ", default: "Mặc định", emptyObject: "Object rỗng", showAdditionalProperties: "Xem thuộc tính bổ sung",
+          showOneMoreProperty: "Xem thêm 1 thuộc tính", showMoreProperties: "Xem thêm {count} thuộc tính", forName: "cho {name}",
+          showSchemaDetails: "Xem chi tiết schema", oneOf: "Một trong", variants: "Biến thể", anyOf: "Bất kỳ", allOf: "Tất cả",
+          not: "Không", unknownType: "kiểu chưa rõ", propertyCount: "Thuộc tính: {count}", enum: "enum", format: "Định dạng",
+          greaterThan: "lớn hơn", lessThan: "nhỏ hơn", max: "tối đa", min: "tối thiểu", maxLength: "dài tối đa", minLength: "dài tối thiểu",
+          nullable: "có thể null", required: "bắt buộc", hideValues: "Ẩn giá trị", showAllValues: "Xem mọi giá trị", type: "Kiểu",
+          values: "giá trị", deprecated: "ngừng dùng", readOnly: "chỉ đọc", writeOnly: "chỉ ghi", typeInteger: "Số nguyên."
+        },
+        download: { openapi: "Tải tài liệu OpenAPI", asFormat: "{label} dạng {format}" },
+        models: { label: "Schema" },
+        actions: {
+          copyAsMarkdown: "Chép dạng Markdown", copied: "Đã chép", copyMarkdownFailed: "Không chép được Markdown", copyLink: "Chép liên kết",
+          copyLinkTo: "Chép liên kết tới {name}", copyToClipboard: "Chép liên kết", copyEndpointUrl: "Chép URL endpoint", showMore: "Xem thêm"
+        },
+        authentication: { title: "Xác thực", optional: "Không bắt buộc xác thực", required: "Cần xác thực" }
+      };
+
+      document.getElementById("rf-loading").remove();
+      Scalar.createApiReference("#app", {
+        url: "./openapi.json",
+        theme: "none",
+        layout: "modern",
+        withDefaultFonts: false,
+        customCss: css,
+        metaData: { title: "RingForge API — Tài liệu" },
+        favicon: document.querySelector("link[rel=icon]").href,
+        // Code mẫu và nút "Thử gọi" luôn trỏ về đúng máy chủ đang phục vụ trang này.
+        servers: [{ url: window.location.origin, description: "Máy chủ này" }],
+        defaultHttpClient: { targetKey: "shell", clientKey: "curl" },
+        operationTitleSource: "summary",
+        orderRequiredPropertiesFirst: true,
+        documentDownloadType: "json",
+        showDeveloperTools: "never",
+        telemetry: false,
+        agent: { disabled: true },
+        mcp: { disabled: true },
+        localization: { locale: "en", translations: vi }
+      });
+    })();
+  </script>
+</body>
+</html>

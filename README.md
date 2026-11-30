@@ -5,7 +5,7 @@
 > RingForge không phát hiện kẻ gian. RingForge phát hiện sai sót trong các chính sách được tạo ra để ngăn kẻ gian.
 
 - **Sản phẩm:** **https://ringforge.ai2p.id.vn** · không cần tài khoản (dự phòng: https://ringforge-two.vercel.app). Bấm **"Xem demo 60 giây"** ở trang đầu để xem Demo 1 tự chạy.
-- **API công khai:** https://api-ringforge.ai2p.id.vn/docs (Swagger, có ví dụ `curl`) · **Video:** _(điền khi có)_
+- **API công khai:** https://api-ringforge.ai2p.id.vn/docs (tài liệu tương tác tiếng Việt: ví dụ `curl` chạy được, nút "Thử gọi", ví dụ response thật; Swagger UI ở `/swagger`) · **Video:** _(điền khi có)_
 - Dự thi MoMo Tech Contest 2026. **Toàn bộ dữ liệu là dữ liệu tổng hợp**, không có dữ liệu thật hay PII; Policy Pack là bản giả lập có dẫn nguồn, không phải diễn giải pháp lý chính thức. Đặc tả chi tiết ở [`docs/`](docs/00_README.md).
 
 ## Tính năng và 3 demo
@@ -226,6 +226,7 @@ Không dùng template hay thư viện component UI có sẵn. Khung ban đầu c
 | Next.js, React | Giao diện | MIT |
 | Tailwind CSS | Style | MIT |
 | Recharts | Biểu đồ so sánh L_net (Demo 3) | MIT |
+| Scalar API Reference (`@scalar/api-reference` 1.79.0, tải qua CDN jsDelivr, ghim phiên bản + SRI) | Trang tài liệu API `/docs` | MIT |
 
 ## Thành viên
 

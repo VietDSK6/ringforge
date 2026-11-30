@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.openapi_meta import TAG_APPROVALS
 from app.api.errors import AppError
 from app.backtest.metrics import Assumptions, delta, run_backtest
 from app.ai.client import get_client
@@ -29,7 +30,7 @@ from app.verify.checks import verify_rules
 from app.verify.grounding import ground_findings
 from app.verify.semantic_diff import semantic_diff
 
-router = APIRouter(prefix="/sessions", tags=["approvals"])
+router = APIRouter(prefix="/sessions", tags=[TAG_APPROVALS])
 Db = Annotated[Session, Depends(get_db)]
 
 PASSING = ("PASS", "PASS_WITH_WARNINGS")
@@ -115,7 +116,7 @@ def _get(db: Session, sid: str, cs_id: str):
         raise AppError(404, "NOT_FOUND", "Không tìm thấy change set trong phiên này.") from e
 
 
-@router.post("/{sid}/change-sets", summary="Tạo change set: kiểm chứng + backtest trước/sau + semantic diff")
+@router.post("/{sid}/change-sets", summary="Tạo change set", description="Tạo change set: kiểm chứng + backtest trước/sau + semantic diff.")
 def create_change_set(sid: str, req: ChangeSetRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -152,14 +153,14 @@ def create_change_set(sid: str, req: ChangeSetRequest, db: Db) -> dict[str, Any]
     return repo.change_set_dict(row)
 
 
-@router.get("/{sid}/change-sets", summary="Danh sách change set của phiên (mới nhất trước)")
+@router.get("/{sid}/change-sets", summary="Danh sách change set", description="Danh sách change set của phiên (mới nhất trước).")
 def list_change_sets(sid: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     db.commit()
     return {"change_sets": repo.list_change_sets(db, sid)}
 
 
-@router.get("/{sid}/change-sets/{cs_id}", summary="Chi tiết một change set")
+@router.get("/{sid}/change-sets/{cs_id}", summary="Chi tiết change set", description="Chi tiết một change set.")
 def get_change_set(sid: str, cs_id: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     row = _get(db, sid, cs_id)
@@ -167,7 +168,7 @@ def get_change_set(sid: str, cs_id: str, db: Db) -> dict[str, Any]:
     return repo.change_set_dict(row)
 
 
-@router.post("/{sid}/change-sets/{cs_id}/decision", summary="Phê duyệt / từ chối; từ chối phê duyệt nếu kiểm chứng FAIL")
+@router.post("/{sid}/change-sets/{cs_id}/decision", summary="Phê duyệt / từ chối", description="Phê duyệt / từ chối; từ chối phê duyệt nếu kiểm chứng FAIL.")
 def decide(sid: str, cs_id: str, req: DecisionRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     row = _get(db, sid, cs_id)
@@ -212,7 +213,7 @@ class ShadowRequest(BaseModel):
     assumptions: Assumptions = Field(default_factory=Assumptions)
 
 
-@router.post("/{sid}/change-sets/{cs_id}/shadow", summary="Shadow mô phỏng: chạy bộ luật cũ và mới song song trên ngày 7 (dữ liệu phát lại)")
+@router.post("/{sid}/change-sets/{cs_id}/shadow", summary="Chạy shadow", description="Shadow mô phỏng: chạy bộ luật cũ và mới song song trên ngày 7 (dữ liệu phát lại).")
 def shadow(sid: str, cs_id: str, db: Db, req: ShadowRequest | None = None) -> dict[str, Any]:
     repo.get_session(db, sid)
     row = _get(db, sid, cs_id)
@@ -235,7 +236,7 @@ class SummaryRequest(BaseModel):
     use_ai: bool = Field(default=True, description="Gọi AI viết lời (số liệu luôn do hệ thống tính và được kiểm lại)")
 
 
-@router.post("/{sid}/change-sets/{cs_id}/summary", summary="Tóm tắt cho người duyệt: AI viết lời từ số liệu, mọi con số được kiểm lại")
+@router.post("/{sid}/change-sets/{cs_id}/summary", summary="Tóm tắt cho người duyệt", description="Tóm tắt cho người duyệt: AI viết lời từ số liệu, mọi con số được kiểm lại.")
 def summary(sid: str, cs_id: str, db: Db, req: SummaryRequest | None = None) -> dict[str, Any]:
     repo.get_session(db, sid)
     row = _get(db, sid, cs_id)

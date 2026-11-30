@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body
 from pydantic import BaseModel, Field
 
+from app.api.openapi_meta import TAG_PUBLIC, ok
 from app.backtest.metrics import Assumptions, delta, run_backtest
 from app.data.loader import seed_pack, seed_rules, transactions
 from app.dsl.catalog import catalog_payload
@@ -16,7 +17,7 @@ from app.dsl.validator import check_pack, check_rules
 from app.verify.checks import verify_rules
 from app.verify.grounding import ground_findings
 
-router = APIRouter(tags=["public — không cần phiên"])
+router = APIRouter(tags=[TAG_PUBLIC])
 
 MAX_RULES = 50
 
@@ -53,7 +54,8 @@ EXAMPLES = {
 }
 
 
-@router.get("/catalog", summary="Danh mục trường, toán tử, quyết định của Policy DSL")
+@router.get("/catalog", summary="Danh mục trường DSL", description="Danh mục trường, toán tử, quyết định của Policy DSL.",
+            responses=ok("catalog", "Danh mục (ví dụ cắt còn 2 trường đầu)"))
 def get_catalog() -> dict[str, Any]:
     return catalog_payload()
 
@@ -67,7 +69,8 @@ def _vc01_report(issues: list, started: int) -> dict[str, Any]:
     }
 
 
-@router.post("/verify", summary="Kiểm chứng bộ luật với Policy Pack (VC-01, VC-03 → VC-06) + grounding trên dữ liệu")
+@router.post("/verify", summary="Kiểm chứng bộ luật", description="Kiểm chứng bộ luật với Policy Pack (VC-01, VC-03 → VC-06) + grounding trên dữ liệu.",
+             responses=ok("verify", "Báo cáo kiểm chứng. `verdict` FAIL vẫn là HTTP 200 (ví dụ: Demo 1, cắt bớt danh sách)"))
 def post_verify(req: Annotated[VerifyRequest, Body(openapi_examples=EXAMPLES)]) -> dict[str, Any]:
     started = time.perf_counter_ns()
     if req.policy_pack is None:
@@ -116,7 +119,8 @@ BACKTEST_EXAMPLES = {
 }
 
 
-@router.post("/backtest", summary="Backtest bộ luật trên dữ liệu tổng hợp: L_net, phân rã kịch bản, so với bộ luật seed")
+@router.post("/backtest", summary="Backtest bộ luật", description="Backtest bộ luật trên dữ liệu tổng hợp: L_net, phân rã kịch bản, so với bộ luật seed.",
+              responses=ok("backtest", "Kết quả backtest; tiền là int VNĐ, tỷ lệ là basis point (ví dụ: Demo 3)"))
 def post_backtest(req: Annotated[BacktestRequest, Body(openapi_examples=BACKTEST_EXAMPLES)]) -> dict[str, Any]:
     started = time.perf_counter_ns()
     if req.policy_pack is None:

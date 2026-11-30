@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.errors import error_body
 
-EXEMPT_PATHS = ("/health", "/docs", "/redoc", "/openapi.json")
+EXEMPT_PATHS = ("/health", "/docs", "/swagger", "/openapi.json")
 WINDOW_S = 60
 
 

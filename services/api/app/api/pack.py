@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.openapi_meta import TAG_PACK
 from app.ai.client import LLMError, get_client
 from app.ai.interpret_task import MAX_TEXT, interpret_regulation
 from app.ai.repair_task import _data_json, propose_repairs
@@ -21,7 +22,7 @@ from app.store.db import get_db
 from app.backtest.metrics import run_backtest
 from app.verify.impact import PatchOp, apply_patch, evaluate_pack_fix, pack_fix_rank_key, pack_impact
 
-router = APIRouter(prefix="/sessions", tags=["pack"])
+router = APIRouter(prefix="/sessions", tags=[TAG_PACK])
 Db = Annotated[Session, Depends(get_db)]
 
 DEMO2_PATCH = [{"op": "set_param", "param": "biometric_per_tx_threshold", "value": 5_000_000, "source": "Kịch bản giả lập Demo 2 — không phải quy định thật"}]
@@ -44,14 +45,14 @@ def _patched(db: Session, sid: str, req: PatchRequest) -> tuple[dict[str, Any], 
     return old, new, changes
 
 
-@router.get("/{sid}/pack/history", summary="Các phiên bản Policy Pack của phiên")
+@router.get("/{sid}/pack/history", summary="Lịch sử Policy Pack", description="Các phiên bản Policy Pack của phiên.")
 def pack_history(sid: str, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     db.commit()
     return {"versions": repo.pack_history(db, sid)}
 
 
-@router.post("/{sid}/pack/impact", summary="Phân tích tác động của bản vá Policy Pack: kiểm chứng lại + luật bị ảnh hưởng + ma sát trước/sau")
+@router.post("/{sid}/pack/impact", summary="Phân tích tác động", description="Phân tích tác động của bản vá Policy Pack: kiểm chứng lại + luật bị ảnh hưởng + ma sát trước/sau.")
 def impact(sid: str, req: Annotated[PatchRequest, Body(openapi_examples=EXAMPLES)], db: Db) -> dict[str, Any]:
     old, new, changes = _patched(db, sid, req)
     result = pack_impact(repo.current_rules(db, sid), old, new, changes, transactions(), req.assumptions)
@@ -63,7 +64,7 @@ def impact(sid: str, req: Annotated[PatchRequest, Body(openapi_examples=EXAMPLES
     return result
 
 
-@router.post("/{sid}/pack/apply", summary="Áp dụng bản vá → Policy Pack phiên bản mới (người dùng đã xác nhận)")
+@router.post("/{sid}/pack/apply", summary="Áp dụng bản vá", description="Áp dụng bản vá → Policy Pack phiên bản mới (người dùng đã xác nhận).")
 def apply(sid: str, req: Annotated[PatchRequest, Body(openapi_examples=EXAMPLES)], db: Db) -> dict[str, Any]:
     old, new, changes = _patched(db, sid, req)
     saved = repo.save_pack(db, sid, new, ref={"from": old["version"], "changes": changes})
@@ -79,7 +80,7 @@ class InterpretRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT, description="Đoạn mô tả quy định mới (tiếng Việt)")
 
 
-@router.post("/{sid}/pack/interpret", summary="AI đọc mô tả quy định mới → ĐỀ XUẤT bản vá Policy Pack (không tự áp dụng)")
+@router.post("/{sid}/pack/interpret", summary="AI đề xuất bản vá từ quy định", description="AI đọc mô tả quy định mới → ĐỀ XUẤT bản vá Policy Pack (không tự áp dụng).")
 def interpret(sid: str, req: Annotated[InterpretRequest, Body(openapi_examples=INTERPRET_EXAMPLE)], db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
@@ -131,7 +132,7 @@ def _reject_reason(ev: dict[str, Any]) -> str | None:
     return None
 
 
-@router.post("/{sid}/pack/repair", summary="Bản sửa cho luật không còn tương thích với Policy Pack mới (tất định + AI), đã kiểm chứng lại")
+@router.post("/{sid}/pack/repair", summary="Sửa luật theo Pack mới", description="Bản sửa cho luật không còn tương thích với Policy Pack mới (tất định + AI), đã kiểm chứng lại.")
 def pack_repair(sid: str, req: PackRepairRequest, db: Db) -> dict[str, Any]:
     old, new, changes = _patched(db, sid, req)
     rules = repo.current_rules(db, sid)
