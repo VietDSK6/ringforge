@@ -9,17 +9,18 @@ import { REMOUNT_EVENT } from "@/components/RemountOnSearch";
 import { api } from "@/lib/api";
 
 // Thứ tự theo câu chuyện: viết luật → quy định đổi → chọn phương án → thử phá → duyệt; Bộ luật là danh sách tra cứu.
-const ITEMS: { href: string; label: string; hint: string; short: string; icon: IconName }[] = [
-  { href: "studio", label: "Viết & kiểm luật", hint: "Biên dịch, kiểm chứng, sửa", short: "Viết luật", icon: "studio" },
-  { href: "pack", label: "Đổi quy định", hint: "Ngưỡng và tác động", short: "Quy định", icon: "pack" },
-  { href: "compare", label: "So sánh phương án", hint: "Chọn luật ít tổn thất", short: "So sánh", icon: "compare" },
-  { href: "redteam", label: "Thử phá luật", hint: "AI đóng vai kẻ gian", short: "Phá luật", icon: "target" },
-  { href: "review", label: "Duyệt & nhật ký", hint: "Phê duyệt trước khi bật", short: "Duyệt", icon: "review" },
-  { href: "policies", label: "Bộ luật", hint: "Luật đang chạy, nhập/xuất", short: "Bộ luật", icon: "rules" },
+// Chỉ tên mục, không thêm dòng giải thích: mỗi trang tự nói nó làm gì bằng một câu ở đầu trang.
+const ITEMS: { href: string; label: string; short: string; icon: IconName }[] = [
+  { href: "studio", label: "Viết & kiểm luật", short: "Viết luật", icon: "studio" },
+  { href: "pack", label: "Đổi quy định", short: "Quy định", icon: "pack" },
+  { href: "compare", label: "So sánh phương án", short: "So sánh", icon: "compare" },
+  { href: "redteam", label: "Thử phá luật", short: "Phá luật", icon: "target" },
+  { href: "review", label: "Duyệt & nhật ký", short: "Duyệt", icon: "review" },
+  { href: "policies", label: "Bộ luật", short: "Bộ luật", icon: "rules" },
 ];
 
 export const DEMOS: { n: number; to: string; query: string; title: string }[] = [
-  { n: 1, to: "studio", query: "?demo=1", title: "Bắt lỗi chuyên viên bỏ sót" },
+  { n: 1, to: "studio", query: "?demo=1", title: "Bắt lỗi bỏ sót" },
   { n: 2, to: "pack", query: "?demo=2", title: "Quy định thay đổi" },
   { n: 3, to: "compare", query: "?demo=3", title: "Chọn luật ít tổn thất" },
 ];
@@ -78,7 +79,7 @@ export function DemoLinks({ layout }: { layout: "sidebar" | "strip" }) {
 
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <p className="label px-3 pb-1.5">Kịch bản demo</p>
+      <p className="label px-3 pb-1.5">Demo</p>
       <ul className="space-y-0.5">
         {DEMOS.map((d) => (
           <li key={d.n}>
@@ -101,7 +102,7 @@ export function DemoLinks({ layout }: { layout: "sidebar" | "strip" }) {
             className="flex min-h-9 items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted hover:bg-sunken hover:text-foreground"
           >
             <Icon name="play" className="size-3.5 text-accent" />
-            Xem demo tự chạy (60 giây)
+            Demo tự chạy
           </Link>
         </li>
       </ul>
@@ -167,7 +168,7 @@ export function SessionNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs md:min-h-12 md:flex-row md:justify-start md:gap-2.5 md:rounded-md md:px-3 md:py-1.5 md:text-sm ${
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs md:min-h-10 md:flex-row md:justify-start md:gap-2.5 md:rounded-md md:px-3 md:py-1.5 md:text-sm ${
                   active
                     ? "font-semibold text-foreground md:bg-surface md:ring-1 md:ring-line"
                     : "text-muted hover:text-foreground md:hover:bg-sunken"
@@ -175,12 +176,9 @@ export function SessionNav() {
               >
                 {/* Vạch chỉ báo trang hiện tại: không chỉ dựa vào màu. */}
                 {active && <span aria-hidden className="absolute inset-x-3 top-0 h-0.5 bg-foreground md:hidden" />}
-                <Icon name={it.icon} className="size-5 md:mt-0.5 md:size-4 md:self-start" />
+                <Icon name={it.icon} className="size-5 md:size-4" />
                 <span className="md:hidden">{it.short}</span>
-                <span className="hidden md:block">
-                  <span className="block leading-5">{it.label}</span>
-                  <span className="block text-xs leading-4 font-normal text-muted">{it.hint}</span>
-                </span>
+                <span className="hidden md:inline">{it.label}</span>
               </Link>
             </li>
           );

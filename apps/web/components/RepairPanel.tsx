@@ -1,6 +1,7 @@
 import { Callout } from "@/components/Callout";
 import { CandidateCard } from "@/components/CandidateCard";
 import { Icon } from "@/components/Icon";
+import { MoreText } from "@/components/MoreText";
 import type { RepairCandidate, RepairResponse } from "@/lib/types";
 
 const LLM_NOTE: Partial<Record<RepairResponse["llm"], string>> = {
@@ -30,10 +31,15 @@ export function RepairPanel({
         <h2 id="repair-title" className="section-title">
           Bản sửa đề xuất
         </h2>
-        <p className="section-lede">
-          Xếp theo mức giữ ý định ban đầu và tổn thất. Mọi bản đều đã được kiểm chứng lại và chạy trên dữ liệu trước khi hiện ở đây; chọn
-          một bản để dùng.
-        </p>
+        <p className="section-lede">Mọi bản đã được kiểm chứng lại; chọn một bản để dùng.</p>
+        <MoreText label="Các chỉ số nghĩa là gì?">
+          <p>Xếp theo mức giữ ý định ban đầu, rồi tổn thất ròng.</p>
+          <p>
+            <strong className="font-semibold text-foreground">Còn giữ ý định ban đầu</strong>: phần giao dịch luật gốc nhắm tới mà bản sửa vẫn
+            xử lý như cũ. <strong className="font-semibold text-foreground">Tổn thất ròng</strong>: lọt gian lận + chi phí duyệt + mất do
+            khách bỏ, trên 6 ngày dữ liệu tổng hợp.
+          </p>
+        </MoreText>
       </div>
       {LLM_NOTE[data.llm] && <Callout tone="warn">{LLM_NOTE[data.llm]}</Callout>}
       {data.candidates.length === 0 && (

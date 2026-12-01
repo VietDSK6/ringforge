@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Busy, Spinner } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
@@ -9,10 +9,12 @@ import { CounterexampleCard } from "@/components/CounterexampleCard";
 import { GroundingLine } from "@/components/GroundingLine";
 import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { Icon } from "@/components/Icon";
+import { MoreText } from "@/components/MoreText";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RegulationInterpreter } from "@/components/RegulationInterpreter";
 import { RuleSentence } from "@/components/RuleSentence";
 import { SourceTag } from "@/components/SourceTag";
+import { SubTabs } from "@/components/SubTabs";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { ApiError, api } from "@/lib/api";
 import { AUTH_VI, DECISION_VI, formatInt, formatVnd } from "@/lib/format";
@@ -66,6 +68,9 @@ export function PackView() {
   const [saved, setSaved] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
+  const [tab, setTab] = useState<"params" | "invariants" | "regulation">("params");
+  // Mọi bước hướng dẫn nằm ở tab "Đổi ngưỡng": người dùng đã sang tab khác thì tự quay về.
+  const tour = useMemo(() => TOUR.map((st) => ({ ...st, before: () => setTab("params") })), []);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formId = useId();
 
@@ -110,7 +115,8 @@ export function PackView() {
     setAiSources(sources);
     setAiInvariants(ops.filter((o): o is Extract<PatchOp, { op: "add_invariant" }> => o.op === "add_invariant"));
     setImpact(null);
-    requestAnimationFrame(() => document.getElementById(`${formId}-title`)?.scrollIntoView({ block: "start" }));
+    setTab("params");
+    requestAnimationFrame(() => document.getElementById(formId)?.scrollIntoView({ block: "start" }));
   }
 
   const pending: PatchOp[] = pack ? [...buildPatch(pack), ...aiInvariants] : [];
@@ -186,35 +192,40 @@ export function PackView() {
 
   return (
     <div className="space-y-8">
-      <GuidedTour id="demo2" steps={TOUR} enabled={isDemo} />
-      <header className="space-y-3">
-        <div>
-          <h1 className="page-title">Đổi quy định</h1>
-          <p className="page-lede">
-            Bộ quy định (Policy Pack) gồm các ngưỡng và quy định bắt buộc mà mọi luật phải tuân theo. Đổi một ngưỡng, hệ thống kiểm chứng
-            lại toàn bộ bộ luật và chỉ ra luật nào cần sửa.
+      <GuidedTour id="demo2" steps={tour} enabled={isDemo} />
+      <header className="space-y-1">
+        <h1 className="page-title">Đổi quy định</h1>
+        <p className="page-lede">Đổi một ngưỡng, hệ thống chỉ ra luật nào cần sửa.</p>
+        <MoreText>
+          <p>
+            Bộ quy định (Policy Pack) <span className="font-mono">{pack.id}</span> · phiên bản{" "}
+            <span className="font-mono">{pack.version}</span> gồm các ngưỡng và quy định bắt buộc mà mọi luật phải tuân theo. Đổi một ngưỡng,
+            Z3 kiểm chứng lại toàn bộ bộ luật; luật ghi cứng con số cũ bị chỉ ra kèm một giao dịch cụ thể.
           </p>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <span>{pack.id}</span>
-            <span className="chip font-mono text-[0.75rem]">phiên bản {pack.version}</span>
-            <span>· {pack.disclaimer}</span>
-          </p>
-        </div>
+          <p>{pack.disclaimer}</p>
+        </MoreText>
       </header>
 
-      <InvariantList pack={pack} />
-
+      <SubTabs
+        label="Bộ quy định"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            key: "params",
+            label: "Đổi ngưỡng",
+            content: (
+      <div className="space-y-8">
       <form id={formId} onSubmit={analyze} aria-labelledby={`${formId}-title`} className="space-y-4">
         <div>
-          <h2 id={`${formId}-title`} className="section-title scroll-mt-16">
+          <h2 id={`${formId}-title`} className="sr-only scroll-mt-16">
             Ngưỡng
           </h2>
-          <p className="section-lede">Sửa giá trị rồi bấm Phân tích tác động. Chưa có gì thay đổi cho đến khi bạn áp dụng.</p>
+          <p className="text-sm text-muted">Sửa giá trị rồi bấm Phân tích tác động. Chưa có gì thay đổi cho đến khi bạn áp dụng.</p>
         </div>
         {isDemo && (
           <Callout tone="info">
-            Demo 2 đã điền sẵn: hạ <strong>ngưỡng sinh trắc học/lần</strong> từ 10.000.000 đ xuống 5.000.000 đ (kịch bản giả lập). Bạn có
-            thể sửa giá trị khác.
+            Demo 2: <strong>ngưỡng sinh trắc học/lần</strong> đã hạ sẵn 10 → 5 triệu (giả lập).
           </Callout>
         )}
         <ul className="panel divide-y divide-line">
@@ -341,55 +352,71 @@ export function PackView() {
             <FrictionLine impact={impact} />
           </div>
 
-          {byCat("incompatible").map((r) => (
-            <AffectedRuleCard
-              key={r.id}
-              r={r}
-              catalog={catalog}
-              applied={applied}
-              savedVersion={saved[r.id]}
-              busy={busy !== null}
-              onSave={() => r.fix?.rule && saveRuleFix(r.id, [r.fix.rule])}
-              ai={{ sid, patch, onSaveRules: (rules) => saveRuleFix(r.id, rules) }}
-            />
-          ))}
-          {byCat("review").map((r) => (
-            <AffectedRuleCard key={r.id} r={r} catalog={catalog} applied={applied} busy={busy !== null} />
-          ))}
-
-          {byCat("adaptive").length > 0 && (
-            <div className="panel overflow-hidden">
-              <h3 className="border-b border-line px-4 py-3 font-semibold sm:px-5">
-                Luật tự cập nhật theo ngưỡng mới — vì tham chiếu ngưỡng, không ghi cứng con số
-              </h3>
-              <ul className="divide-y divide-line">
-                {byCat("adaptive").map((r) => (
-                  <li key={r.id} className="space-y-1 px-4 py-3 sm:px-5">
-                    <p className="text-sm">
-                      <span className="font-mono font-semibold">{r.id}</span> <span className="font-medium">{r.name}</span>
-                    </p>
-                    <RuleSentence render={r.render_after} compact />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <DiffSection impact={impact} catalog={catalog} />
-
-          <details className="group panel text-sm">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-medium sm:px-5 [&::-webkit-details-marker]:hidden">
-              <Icon name="chevron" className="size-3.5 text-muted transition-transform group-open:rotate-90" />
-              {impact.counts.unaffected} luật không bị ảnh hưởng
-            </summary>
-            <ul className="space-y-1 border-t border-line px-4 py-3 sm:px-5">
-              {byCat("unaffected").map((r) => (
-                <li key={r.id}>
-                  <span className="font-mono font-semibold">{r.id}</span> {r.name}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <SubTabs
+            label="Luật bị ảnh hưởng"
+            tabs={[
+              {
+                key: "fix",
+                label: `Cần sửa (${impact.counts.incompatible + impact.counts.review})`,
+                content: (
+                  <div className="space-y-5">
+                    {impact.counts.incompatible + impact.counts.review === 0 && (
+                      <p className="text-sm text-muted">Không luật nào cần sửa.</p>
+                    )}
+                    {byCat("incompatible").map((r) => (
+                      <AffectedRuleCard
+                        key={r.id}
+                        r={r}
+                        catalog={catalog}
+                        applied={applied}
+                        savedVersion={saved[r.id]}
+                        busy={busy !== null}
+                        onSave={() => r.fix?.rule && saveRuleFix(r.id, [r.fix.rule])}
+                        ai={{ sid, patch, onSaveRules: (rules) => saveRuleFix(r.id, rules) }}
+                      />
+                    ))}
+                    {byCat("review").map((r) => (
+                      <AffectedRuleCard key={r.id} r={r} catalog={catalog} applied={applied} busy={busy !== null} />
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                key: "adaptive",
+                label: `Tự cập nhật (${impact.counts.adaptive})`,
+                content: (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted">Luật tham chiếu ngưỡng, không ghi cứng con số, nên tự đúng theo giá trị mới.</p>
+                    <ul className="panel divide-y divide-line">
+                      {byCat("adaptive").map((r) => (
+                        <li key={r.id} className="space-y-1 px-4 py-3 sm:px-5">
+                          <p className="text-sm">
+                            <span className="font-mono font-semibold">{r.id}</span> <span className="font-medium">{r.name}</span>
+                          </p>
+                          <RuleSentence render={r.render_after} compact />
+                        </li>
+                      ))}
+                      {byCat("adaptive").length === 0 && <li className="px-4 py-3 text-sm text-muted sm:px-5">Không có.</li>}
+                    </ul>
+                  </div>
+                ),
+              },
+              { key: "diff", label: "Giao dịch đổi kết quả", content: <DiffSection impact={impact} catalog={catalog} /> },
+              {
+                key: "same",
+                label: `Không ảnh hưởng (${impact.counts.unaffected})`,
+                content: (
+                  <ul className="panel space-y-1 px-4 py-3 text-sm sm:px-5">
+                    {byCat("unaffected").map((r) => (
+                      <li key={r.id}>
+                        <span className="font-mono font-semibold">{r.id}</span> {r.name}
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              },
+            ]}
+          />
 
           <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
             {applied ? (
@@ -454,8 +481,17 @@ export function PackView() {
           </dialog>
         </section>
       )}
-
-      <RegulationInterpreter sid={sid} onUse={takeAiPatch} />
+      </div>
+            ),
+          },
+          {
+            key: "invariants",
+            label: `Quy định bắt buộc (${pack.invariants.length})`,
+            content: <InvariantList pack={pack} />,
+          },
+          { key: "regulation", label: "Dán văn bản mới", content: <RegulationInterpreter sid={sid} onUse={takeAiPatch} /> },
+        ]}
+      />
 
     </div>
   );
@@ -716,7 +752,7 @@ function AiPackRepair({
 
 function DiffSection({ impact, catalog }: { impact: PackImpact; catalog: Catalog | null }) {
   const diff = impact.semantic_diff;
-  if (diff.status === "EQUIVALENT") return null;
+  if (diff.status === "EQUIVALENT") return <p className="text-sm text-muted">Không giao dịch nào đổi kết quả.</p>;
   return (
     <div className="panel space-y-4 p-4 sm:p-5">
       <div>
@@ -753,12 +789,10 @@ function DiffSection({ impact, catalog }: { impact: PackImpact; catalog: Catalog
 function InvariantList({ pack }: { pack: PolicyPack }) {
   return (
     <section aria-labelledby="inv-title" className="space-y-3">
-      <div>
-        <h2 id="inv-title" className="section-title">
-          {pack.invariants.length} quy định bắt buộc
-        </h2>
-        <p className="section-lede">Bộ luật phải thỏa các quy định này với mọi giao dịch có thể có; Z3 kiểm chứng điều đó.</p>
-      </div>
+      <h2 id="inv-title" className="sr-only">
+        Quy định bắt buộc
+      </h2>
+      <p className="text-sm text-muted">Bộ luật phải thỏa các quy định này với mọi giao dịch có thể có; Z3 kiểm chứng điều đó.</p>
       <ul className="panel divide-y divide-line">
         {pack.invariants.map((inv) => (
           <li key={inv.id} className="space-y-0.5 px-4 py-3 sm:px-5">

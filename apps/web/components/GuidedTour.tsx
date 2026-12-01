@@ -17,6 +17,8 @@ export interface TourStep {
    * "corner": góc dưới phải màn hình — cho phần tử lớn mà người dùng cần đọc trọn (vd. danh sách bản sửa).
    */
   placement?: "below" | "above" | "right" | "corner";
+  /** Chạy khi bước bắt đầu — ví dụ chuyển sang đúng tab con chứa phần tử đích. */
+  before?: () => void;
 }
 
 type Rect = { top: number; left: number; width: number; height: number };
@@ -67,6 +69,10 @@ export function GuidedTour({ id, steps, enabled }: { id: string; steps: TourStep
     else setIndex((i) => i + 1);
   }, [index, steps.length, close]);
 
+  useEffect(() => {
+    if (open) step?.before?.();
+  }, [open, step]);
+
   // Theo dõi phần tử đích: chờ nó xuất hiện, cuộn tới, cập nhật vị trí khi cuộn/đổi kích thước.
   useEffect(() => {
     if (!open || !step) return;
@@ -75,7 +81,9 @@ export function GuidedTour({ id, steps, enabled }: { id: string; steps: TourStep
     let scrolled = false;
     const measure = () => {
       el = document.querySelector(`[data-tour="${step.target}"]`);
-      if (!el) {
+      // Phần tử nằm trong tab con đang ẩn (kích thước 0) coi như chưa xuất hiện.
+      const box = el?.getBoundingClientRect();
+      if (!el || !box || (box.width === 0 && box.height === 0)) {
         setRect(null);
         return;
       }

@@ -6,6 +6,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import { AutoPlay } from "@/components/AutoPlay";
 import { Busy, Spinner } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
+import { MoreText } from "@/components/MoreText";
 import { STRATEGY_VI } from "@/components/CandidateCard";
 import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { RepairPanel } from "@/components/RepairPanel";
@@ -277,6 +278,11 @@ export function StudioView() {
     }
   }
 
+  function pick(s: string) {
+    setText(s);
+    setInputError(null);
+  }
+
   function tryPart2() {
     setText(DEMO1_PART2);
     setInputError(null);
@@ -323,9 +329,7 @@ export function StudioView() {
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <h1 className="page-title">Viết & kiểm luật</h1>
-          <p className="page-lede">
-            Viết luật bằng tiếng Việt → AI chuyển thành luật có cấu trúc → Z3 (bộ chứng minh toán học) kiểm luật với các quy định bắt buộc.
-          </p>
+          <p className="page-lede">Viết luật bằng lời → AI biên dịch → Z3 kiểm với các quy định bắt buộc.</p>
         </div>
         <Stepper steps={["Viết yêu cầu", "Biên dịch", "Kiểm chứng", "Sửa & gửi duyệt"]} done={done} current={current} running={running >= 0} />
       </header>
@@ -382,26 +386,10 @@ export function StudioView() {
 
           <div className="border-t border-line p-4 sm:p-5">
             <p className="label mb-2">Câu mẫu (bấm để điền)</p>
-            <ul className="-mx-2 space-y-0.5">
-              {[DEMO1, DEMO1_PART2, ...SUGGESTIONS].map((s) => (
-                <li key={s}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setText(s);
-                      setInputError(null);
-                    }}
-                    aria-pressed={text === s}
-                    className={`block w-full rounded-md px-2 py-2 text-left text-sm leading-6 ${
-                      text === s ? "bg-sunken font-medium text-foreground" : "text-muted hover:bg-sunken hover:text-foreground"
-                    }`}
-                  >
-                    {SAMPLE_TAG[s] && <span className="mr-2 font-mono text-xs font-semibold text-accent">{SAMPLE_TAG[s]}</span>}
-                    <span>{s}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <SampleList items={[DEMO1, DEMO1_PART2]} current={text} onPick={pick} />
+            <MoreText label={`Thêm ${SUGGESTIONS.length} câu mẫu`} className="mt-1">
+              <SampleList items={SUGGESTIONS} current={text} onPick={pick} />
+            </MoreText>
           </div>
         </section>
 
@@ -418,9 +406,7 @@ export function StudioView() {
           )}
           {phase === "idle" && !error && !ruleParam && (
             <div className="empty p-5">
-              <p className="max-w-md">
-                Luật sau khi biên dịch sẽ hiện ở đây, kèm cách AI hiểu câu của bạn để bạn kiểm tra trước khi kiểm chứng.
-              </p>
+              <p className="max-w-md">Luật sau khi biên dịch sẽ hiện ở đây.</p>
             </div>
           )}
           {compiled && compiled.status !== "OK" && <CompileNotice result={compiled} />}
@@ -450,15 +436,7 @@ export function StudioView() {
                 {phase === "verifying" && <Spinner />}
                 {phase === "verifying" ? "Đang kiểm chứng…" : report ? "Kiểm chứng lại" : "Kiểm chứng"}
               </button>
-              {phase === "verifying" ? (
-                <Busy label={`Z3 đang kiểm luật với ${nInv} quy định bắt buộc…`} hint="thường dưới 5 giây" />
-              ) : (
-                !report && (
-                  <p className="text-[0.8125rem] text-muted">
-                    Z3 xét mọi giao dịch có thể có, không chỉ dữ liệu cũ; có lỗ hổng thì chỉ ra một giao dịch cụ thể.
-                  </p>
-                )
-              )}
+              {phase === "verifying" && <Busy label={`Z3 đang kiểm luật với ${nInv} quy định bắt buộc…`} hint="thường dưới 5 giây" />}
             </div>
           )}
         </section>
@@ -544,10 +522,7 @@ function ReportActions({
               Chỉ lưu nháp vào Bộ luật
             </button>
           </div>
-          <p className="max-w-[72ch] text-[0.8125rem] leading-5 text-muted">
-            Gửi duyệt: người duyệt xem kết quả kiểm chứng, tổn thất trên dữ liệu rồi bấm phê duyệt để bật luật. Lưu nháp: luật nằm trong
-            Bộ luật nhưng chưa chạy.
-          </p>
+          <p className="text-[0.8125rem] text-muted">Gửi duyệt để bật luật; lưu nháp thì luật chưa chạy.</p>
         </>
       ) : (
         <>
@@ -763,5 +738,28 @@ function RuleCard({
         />
       </div>
     </article>
+  );
+}
+
+/** Danh sách câu mẫu bấm để điền vào ô yêu cầu. */
+function SampleList({ items, current, onPick }: { items: string[]; current: string; onPick: (s: string) => void }) {
+  return (
+    <ul className="-mx-2 space-y-0.5">
+      {items.map((s) => (
+        <li key={s}>
+          <button
+            type="button"
+            onClick={() => onPick(s)}
+            aria-pressed={current === s}
+            className={`block w-full rounded-md px-2 py-2 text-left text-sm leading-6 ${
+              current === s ? "bg-sunken font-medium text-foreground" : "text-muted hover:bg-sunken hover:text-foreground"
+            }`}
+          >
+            {SAMPLE_TAG[s] && <span className="mr-2 font-mono text-xs font-semibold text-accent">{SAMPLE_TAG[s]}</span>}
+            <span>{s}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

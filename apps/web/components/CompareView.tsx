@@ -8,7 +8,9 @@ import { Callout } from "@/components/Callout";
 import { ContextualCompare } from "@/components/ContextualCompare";
 import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { LnetStackedBar, type LnetRow } from "@/components/LnetStackedBar";
+import { MoreText } from "@/components/MoreText";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { SubTabs } from "@/components/SubTabs";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { ApiError, api } from "@/lib/api";
 import { formatInt, formatVnd } from "@/lib/format";
@@ -55,13 +57,7 @@ const SLIDERS: { key: keyof Assumptions; label: string; min: number; max: number
   { key: "margin_bp", label: "Lợi nhuận mất trên mỗi đồng giao dịch bị bỏ", min: 0, max: 500, step: 10, fmt: pct },
 ];
 
-const TOUR: TourStep[] = [
-  { target: "variants", text: "Bốn phương án: cửa sổ 15, 30, 60 phút; giữ hay chặn." },
-  { target: "results", text: "Hàng in đậm có tổn thất ròng thấp nhất trong các phương án hợp lệ.", waiting: "Đang tính tổn thất…" },
-  { target: "slider", text: "Kéo lên 100%: giữ lại hiệu quả như chặn, thứ hạng đổi." },
-  { target: "scenarios", text: "Phân rã kịch bản: flash-sale cho thấy chặn nhầm giao dịch thật." },
-  { target: "changeset", text: "Gửi đề xuất để người duyệt ký trước khi bật.", advanceOn: "click" },
-];
+type ResultTab = "table" | "chart" | "scenario" | "edit" | "advanced";
 
 const ACTION_VI: Record<Action, string> = { HOLD: "Giữ 120 giây", BLOCK: "Chặn" };
 const SCENARIO_ORDER = ["S1_MULE", "S2_ATO", "S3_FLASH_SALE", "S4_FAMILIAR_HIGH", "S0_NORMAL"];
@@ -109,6 +105,18 @@ export function CompareView() {
   const [sent, setSent] = useState<{ variants: typeof payload; assumptions: Assumptions } | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ResultTab>("table");
+  // Hướng dẫn tự chuyển tab con chứa phần tử đích (mỗi câu ≤ 15 từ, docs/07 mục 4).
+  const tour = useMemo<TourStep[]>(
+    () => [
+      { target: "best", text: "Ít tổn thất nhất trong bốn cách viết: 15/30/60 phút, giữ hay chặn.", waiting: "Đang tính tổn thất…" },
+      { target: "results", text: "Bảng: chỉ xếp hạng phương án đạt quy định bắt buộc.", before: () => setTab("table") },
+      { target: "slider", text: "Kéo lên 100%: giữ lại hiệu quả như chặn, thứ hạng đổi." },
+      { target: "scenarios", text: "Theo kịch bản: flash-sale cho thấy chặn nhầm giao dịch thật.", before: () => setTab("scenario") },
+      { target: "changeset", text: "Gửi đề xuất để người duyệt ký trước khi bật.", advanceOn: "click" },
+    ],
+    [],
+  );
 
   const payload = useMemo(
     () => variants.map((v, i) => ({ name: variantName(v, i), rule_changes: [{ op: "add", rule: buildRule(v) }] })),
@@ -171,20 +179,28 @@ export function CompareView() {
   }));
 
   return (
-    <div className="space-y-8">
-      <GuidedTour id="demo3" steps={TOUR} enabled={search.get("demo") === "3"} />
-      <header>
+    <div className="space-y-6">
+      <GuidedTour id="demo3" steps={tour} enabled={search.get("demo") === "3"} />
+      <header className="space-y-1">
         <h1 className="page-title">So sánh phương án</h1>
-        <p className="page-lede">
-          Nạn nhân bị lừa thường chuyển tiền vào tài khoản trung gian (mule) mới mở, nhận tiền từ nhiều người. Luật{" "}
-          <span className="font-mono text-foreground">{RULE_ID}</span> giữ hoặc chặn các khoản này; mỗi phương án là một cách viết luật đó.
-          Hệ thống thêm từng phương án vào bộ luật đang chạy, kiểm chứng bằng Z3, rồi tính tổn thất trên 6 ngày dữ liệu tổng hợp.
-        </p>
+        <p className="page-lede">Bốn cách viết luật chặn tài khoản trung gian (mule), xếp theo tổn thất trên 6 ngày dữ liệu.</p>
+        <MoreText>
+          <p>
+            Nạn nhân bị lừa thường chuyển tiền vào tài khoản trung gian mới mở, nhận tiền từ nhiều người. Luật{" "}
+            <span className="font-mono">{RULE_ID}</span> giữ hoặc chặn các khoản này; mỗi phương án là một cách viết luật đó. Hệ thống thêm
+            từng phương án vào bộ luật đang chạy, kiểm chứng bằng Z3, rồi tính tổn thất.
+          </p>
+          <p>
+            <strong className="font-semibold text-foreground">Tổn thất ròng</strong> = tiền gian lận lọt qua + chi phí duyệt giao dịch thật
+            bị chặn + lợi nhuận mất khi khách thật bỏ giao dịch (đ, làm tròn xuống theo nhóm). Càng thấp càng tốt; chỉ xếp hạng phương án
+            đạt quy định bắt buộc.
+          </p>
+        </MoreText>
       </header>
 
       <section aria-labelledby={`${uid}-results`} className="space-y-4" aria-busy={running}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id={`${uid}-results`} className="section-title">
+          <h2 id={`${uid}-results`} className="sr-only">
             Kết quả
           </h2>
           {running ? (
@@ -195,34 +211,21 @@ export function CompareView() {
             </p>
           )}
         </div>
-        <div data-tour="variants" className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted">Đang so sánh {variants.length} phương án:</span>
-          {variants.map((v, i) => (
-            <span key={v.key} className="chip">
-              {variantName(v, i)}
-            </span>
-          ))}
-          <a href={`#${uid}-variants`} className="link ml-1">
-            Chỉnh phương án
-          </a>
-        </div>
         {error && (
           <Callout tone="fail" role="alert">
             {error}
           </Callout>
         )}
-        {!data && !error && <PageSkeleton label="Đang kiểm chứng và tính tổn thất…" rows={5} />}
         {best && (
-          <div className="panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 sm:p-5">
+          <div data-tour="best" className="panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 sm:p-5">
             <div className="min-w-0 space-y-1">
-              <p className="text-sm text-muted">Phương án ít tổn thất nhất, trong các phương án đạt quy định bắt buộc</p>
+              <p className="text-sm text-muted">Ít tổn thất nhất</p>
               <p className="text-lg font-semibold">{best.name}</p>
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <strong className="num text-3xl font-bold tracking-tight">{formatVnd(best.result!.l_net)}</strong>
-                <span className="text-sm text-muted">tổn thất ròng trên 6 ngày (càng thấp càng tốt)</span>
                 {best.delta && (
                   <span className={`num text-sm font-medium ${best.delta.l_net <= 0 ? "text-pass" : "text-fail"}`}>
-                    {best.delta.l_net <= 0 ? "giảm" : "tăng"} {formatVnd(Math.abs(best.delta.l_net))} so với bộ luật hiện hành
+                    {best.delta.l_net <= 0 ? "giảm" : "tăng"} {formatVnd(Math.abs(best.delta.l_net))} so với hiện hành
                   </span>
                 )}
               </p>
@@ -238,9 +241,143 @@ export function CompareView() {
             </button>
           </div>
         )}
-        {data && <ResultsTable uid={uid} rows={rows} />}
-        {data && <LnetStackedBar rows={chartRows} />}
-        {data && <ScenarioTable uid={uid} rows={rows} />}
+
+        <SubTabs
+          label="Kết quả so sánh"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              key: "table",
+              label: "Bảng",
+              content: data ? <ResultsTable uid={uid} rows={rows} /> : !error && <PageSkeleton label="Đang kiểm chứng và tính tổn thất…" rows={5} />,
+            },
+            { key: "chart", label: "Biểu đồ", content: data && <LnetStackedBar rows={chartRows} /> },
+            { key: "scenario", label: "Theo kịch bản", content: data && <ScenarioTable uid={uid} rows={rows} /> },
+            {
+              key: "edit",
+              label: `Chỉnh phương án (${variants.length})`,
+              content: (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-muted">Sửa là tính lại ngay.</p>
+                    <button
+                      type="button"
+                      disabled={variants.length >= MAX_VARIANTS}
+                      onClick={() => setVariants((vs) => [...vs, { ...PRESETS[1], key: nextKey.current++ }])}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Thêm phương án
+                    </button>
+                  </div>
+            <ul className="grid gap-4 xl:grid-cols-2">
+              {variants.map((v, i) => {
+                const id = `${uid}-v${v.key}`;
+                const sentence = data?.variants[i]?.rules_vi?.[RULE_ID];
+                return (
+                  <li key={v.key} className="panel">
+                    <fieldset className="space-y-4 p-4 sm:p-5">
+                      <legend className="float-left flex w-full items-center justify-between gap-2">
+                        <span className="font-semibold">{variantName(v, i)}</span>
+                        {variants.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setVariants((vs) => vs.filter((x) => x.key !== v.key))}
+                            className="btn btn-ghost btn-sm -mr-2"
+                          >
+                            Bỏ phương án này
+                          </button>
+                        )}
+                      </legend>
+                      <div className="clear-both flex flex-wrap items-end gap-x-6 gap-y-3">
+                        <Segmented
+                          caption="Cửa sổ"
+                          label={`Cửa sổ thời gian của ${variantName(v, i)}`}
+                          name={`${id}-w`}
+                          options={([15, 30, 60] as Window[]).map((w) => ({ value: w, label: `${w} phút` }))}
+                          value={v.window}
+                          onChange={(w) => update(v.key, { window: w })}
+                        />
+                        <Segmented
+                          caption="Hành động"
+                          label={`Hành động của ${variantName(v, i)}`}
+                          name={`${id}-act`}
+                          options={(["HOLD", "BLOCK"] as Action[]).map((a) => ({ value: a, label: ACTION_VI[a] }))}
+                          value={v.action}
+                          onChange={(a) => update(v.key, { action: a })}
+                        />
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor={`${id}-s`} className="label">
+                            Số người gửi khác nhau, từ
+                          </label>
+                          <input
+                            id={`${id}-s`}
+                            type="number"
+                            min={1}
+                            max={50}
+                            defaultValue={v.senders}
+                            onChange={(e) => {
+                              const n = commitInt(e.currentTarget, 1, 50);
+                              if (n !== null) update(v.key, { senders: n });
+                            }}
+                            className="field num mt-1"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`${id}-a`} className="label">
+                            Tuổi tài khoản nhận dưới (ngày)
+                          </label>
+                          <input
+                            key={v.maxAge === null ? "off" : "on"}
+                            id={`${id}-a`}
+                            type="number"
+                            min={1}
+                            max={3650}
+                            defaultValue={v.maxAge ?? ""}
+                            disabled={v.maxAge === null}
+                            onChange={(e) => {
+                              const n = commitInt(e.currentTarget, 1, 3650);
+                              if (n !== null) update(v.key, { maxAge: n });
+                            }}
+                            className="field num mt-1"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-x-6 text-sm">
+                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            className="size-4"
+                            checked={v.maxAge === null}
+                            onChange={(e) => update(v.key, { maxAge: e.target.checked ? null : 14 })}
+                          />
+                          Không xét tuổi tài khoản nhận
+                        </label>
+                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
+                          <input type="checkbox" className="size-4" checked={v.p2pOnly} onChange={(e) => update(v.key, { p2pOnly: e.target.checked })} />
+                          Chỉ chuyển tiền cá nhân
+                        </label>
+                      </div>
+                      {sentence && <p className="well px-3 py-2.5 text-sm leading-6">{sentence}</p>}
+                    </fieldset>
+                  </li>
+                );
+              })}
+            </ul>
+                </div>
+              ),
+            },
+            {
+              key: "advanced",
+              label: "Nâng cao",
+              content: (
+                <ContextualCompare key={JSON.stringify([sid, payload.length])} sid={sid} variants={payload} assumptions={assumptions} />
+              ),
+            },
+          ]}
+        />
       </section>
 
       <section aria-labelledby={`${uid}-assume`} className="panel space-y-4 p-4 sm:p-5">
@@ -284,122 +421,6 @@ export function CompareView() {
           Về giả định mặc định
         </button>
       </section>
-
-
-      <section aria-labelledby={`${uid}-variants`} className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id={`${uid}-variants`} className="section-title scroll-mt-16">
-            Chỉnh phương án
-          </h2>
-          <button
-            type="button"
-            disabled={variants.length >= MAX_VARIANTS}
-            onClick={() => setVariants((vs) => [...vs, { ...PRESETS[1], key: nextKey.current++ }])}
-            className="btn btn-secondary btn-sm"
-          >
-            Thêm phương án
-          </button>
-        </div>
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {variants.map((v, i) => {
-            const id = `${uid}-v${v.key}`;
-            const sentence = data?.variants[i]?.rules_vi?.[RULE_ID];
-            return (
-              <li key={v.key} className="panel">
-                <fieldset className="space-y-4 p-4 sm:p-5">
-                  <legend className="float-left flex w-full items-center justify-between gap-2">
-                    <span className="font-semibold">{variantName(v, i)}</span>
-                    {variants.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setVariants((vs) => vs.filter((x) => x.key !== v.key))}
-                        className="btn btn-ghost btn-sm -mr-2"
-                      >
-                        Bỏ phương án này
-                      </button>
-                    )}
-                  </legend>
-                  <div className="clear-both flex flex-wrap items-end gap-x-6 gap-y-3">
-                    <Segmented
-                      caption="Cửa sổ"
-                      label={`Cửa sổ thời gian của ${variantName(v, i)}`}
-                      name={`${id}-w`}
-                      options={([15, 30, 60] as Window[]).map((w) => ({ value: w, label: `${w} phút` }))}
-                      value={v.window}
-                      onChange={(w) => update(v.key, { window: w })}
-                    />
-                    <Segmented
-                      caption="Hành động"
-                      label={`Hành động của ${variantName(v, i)}`}
-                      name={`${id}-act`}
-                      options={(["HOLD", "BLOCK"] as Action[]).map((a) => ({ value: a, label: ACTION_VI[a] }))}
-                      value={v.action}
-                      onChange={(a) => update(v.key, { action: a })}
-                    />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor={`${id}-s`} className="label">
-                        Số người gửi khác nhau, từ
-                      </label>
-                      <input
-                        id={`${id}-s`}
-                        type="number"
-                        min={1}
-                        max={50}
-                        defaultValue={v.senders}
-                        onChange={(e) => {
-                          const n = commitInt(e.currentTarget, 1, 50);
-                          if (n !== null) update(v.key, { senders: n });
-                        }}
-                        className="field num mt-1"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`${id}-a`} className="label">
-                        Tuổi tài khoản nhận dưới (ngày)
-                      </label>
-                      <input
-                        key={v.maxAge === null ? "off" : "on"}
-                        id={`${id}-a`}
-                        type="number"
-                        min={1}
-                        max={3650}
-                        defaultValue={v.maxAge ?? ""}
-                        disabled={v.maxAge === null}
-                        onChange={(e) => {
-                          const n = commitInt(e.currentTarget, 1, 3650);
-                          if (n !== null) update(v.key, { maxAge: n });
-                        }}
-                        className="field num mt-1"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-x-6 text-sm">
-                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        className="size-4"
-                        checked={v.maxAge === null}
-                        onChange={(e) => update(v.key, { maxAge: e.target.checked ? null : 14 })}
-                      />
-                      Không xét tuổi tài khoản nhận
-                    </label>
-                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
-                      <input type="checkbox" className="size-4" checked={v.p2pOnly} onChange={(e) => update(v.key, { p2pOnly: e.target.checked })} />
-                      Chỉ chuyển tiền cá nhân
-                    </label>
-                  </div>
-                  {sentence && <p className="well px-3 py-2.5 text-sm leading-6">{sentence}</p>}
-                </fieldset>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* Nâng cao (docs/11): thu gọn mặc định, đặt cuối trang để không chen vào câu chuyện Demo 3. */}
-      <ContextualCompare key={JSON.stringify([sid, payload.length])} sid={sid} variants={payload} assumptions={assumptions} />
     </div>
   );
 }
@@ -446,11 +467,6 @@ function ResultsTable({ uid, rows }: { uid: string; rows: Row[] }) {
   const exposure = (r: BacktestResult) => r.compliance_exposure.reduce((n, e) => n + e.count, 0);
   return (
     <div className="space-y-2">
-      <p className="max-w-[80ch] text-[0.8125rem] leading-5 text-muted">
-        <strong className="font-semibold text-foreground">Tổn thất ròng</strong> = tiền gian lận lọt qua + chi phí duyệt giao dịch thật bị
-        chặn + lợi nhuận mất khi khách thật bỏ giao dịch (đ, làm tròn xuống theo nhóm). Càng thấp càng tốt. Hàng in đậm là phương án tốt
-        nhất trong các phương án đạt quy định bắt buộc.
-      </p>
       <div tabIndex={0} role="region" aria-labelledby={`${uid}-cmp-cap`} data-tour="results" className="table-wrap">
         <table className="data-table min-w-[860px]">
           <caption id={`${uid}-cmp-cap`} className="sr-only">

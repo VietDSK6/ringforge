@@ -5,8 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Busy, Spinner } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
-import { DisclosurePanel } from "@/components/DisclosurePanel";
 import { Icon } from "@/components/Icon";
+import { MoreText } from "@/components/MoreText";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { checkTitle } from "@/components/VerifyReportView";
 import { ApiError, api } from "@/lib/api";
@@ -89,7 +89,7 @@ function Stage({ id, title, stage, names }: { id: string; title: string; stage: 
 /**
  * Kết hợp hai phương án theo một điều kiện (docs/11): "nếu điều kiện đúng thì dùng B, còn lại dùng A".
  * Điều kiện chọn trên ngày 1–4, chỉ đề xuất khi vẫn giảm tổn thất trên ngày 5–6; bộ kết hợp được Z3 kiểm chứng.
- * Tính năng nâng cao nên thu gọn mặc định: trên dữ liệu demo thường ra "giữ một phương án".
+ * Nằm ở tab "Nâng cao" của màn So sánh: trên dữ liệu demo thường ra "giữ một phương án".
  */
 export function ContextualCompare({ sid, variants, assumptions }: { sid: string; variants: Variant[]; assumptions: Assumptions }) {
   const router = useRouter();
@@ -166,15 +166,20 @@ export function ContextualCompare({ sid, variants, assumptions }: { sid: string;
   const verdictErrors = result?.verify?.checks.filter((c) => c.severity === "ERROR" || c.status === "UNKNOWN") ?? [];
 
   return (
-    <DisclosurePanel
-      title="Nâng cao: kết hợp hai phương án theo điều kiện"
-      summary="Dùng phương án A cho một phần giao dịch và B cho phần còn lại — chỉ đề xuất khi giảm tổn thất trên dữ liệu kiểm tra."
-    >
-      <p className="max-w-[80ch] text-sm leading-6 text-muted">
-        Thay vì chọn hẳn một phương án, hệ thống thử các điều kiện đơn giản (kênh, tuổi tài khoản nhận, số tiền, người nhận quen, thiết bị
-        mới, giờ đêm). Điều kiện được chọn trên ngày 1–4, rồi chỉ được đề xuất nếu vẫn giảm tổn thất trên ngày 5–6. Bộ luật kết hợp được Z3
-        kiểm chứng: mỗi giao dịch nhận đúng kết quả của A hoặc của B.
-      </p>
+    <section aria-labelledby={`${uid}-title`} className="space-y-4">
+      <div>
+        <h2 id={`${uid}-title`} className="section-title">
+          Kết hợp hai phương án theo điều kiện
+        </h2>
+        <p className="text-sm text-muted">Dùng A cho một phần giao dịch, B cho phần còn lại — chỉ đề xuất khi giảm được tổn thất.</p>
+        <MoreText>
+          <p>
+            Hệ thống thử các điều kiện đơn giản (kênh, tuổi tài khoản nhận, số tiền, người nhận quen, thiết bị mới, giờ đêm). Điều kiện được
+            chọn trên ngày 1–4, rồi chỉ được đề xuất nếu vẫn giảm tổn thất trên ngày 5–6. Bộ luật kết hợp được Z3 kiểm chứng: mỗi giao dịch
+            nhận đúng kết quả của A hoặc của B.
+          </p>
+        </MoreText>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {([0, 1] as const).map((i) => {
@@ -311,6 +316,6 @@ export function ContextualCompare({ sid, variants, assumptions }: { sid: string;
           )}
         </div>
       )}
-    </DisclosurePanel>
+    </section>
   );
 }

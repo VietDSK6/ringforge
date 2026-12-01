@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { Busy } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
 import { Icon } from "@/components/Icon";
+import { MoreText } from "@/components/MoreText";
 import { SourceTag } from "@/components/SourceTag";
 import { ApiError, api } from "@/lib/api";
 import { formatInt, formatVnd } from "@/lib/format";
@@ -82,12 +83,15 @@ export function RedteamView() {
 
   return (
     <div className="space-y-8">
-      <header>
+      <header className="space-y-1">
         <h1 className="page-title">Thử phá luật</h1>
-        <p className="page-lede">
-          AI đóng vai kẻ gian, nghĩ ra thủ đoạn né bộ luật đang chạy. Hệ thống tạo giao dịch theo từng thủ đoạn, cho bộ luật xử lý và tính số
-          tiền lọt. AI chỉ chọn thủ đoạn; không tính tiền, không tự sửa luật.
-        </p>
+        <p className="page-lede">AI đóng vai kẻ gian thử né bộ luật; hệ thống tính số tiền lọt.</p>
+        <MoreText>
+          <p>
+            AI chỉ nghĩ ra thủ đoạn (dưới dạng tham số). Hệ thống tạo giao dịch theo từng thủ đoạn, cho bộ luật đang chạy xử lý và tính số
+            tiền lọt; AI không tính tiền và không tự sửa luật.
+          </p>
+        </MoreText>
       </header>
 
       <section aria-labelledby={`${uid}-sum`} aria-busy={running} className="space-y-4">
@@ -163,11 +167,14 @@ export function RedteamView() {
             <h2 id={`${uid}-list`} className="section-title">
               Các thủ đoạn đã thử
             </h2>
-            <p className="section-lede">
-              Xếp theo mức nguy hiểm: lọt hoàn toàn trước, rồi theo số tiền lọt. Lệnh bị giữ lại được tính ngăn{" "}
-              {formatInt((tactics[0]?.result.hold_stop_bp ?? 5000) / 100)}% số tiền (giả định chỉnh được ở màn So sánh); yêu cầu sinh trắc
-              học không tính là ngăn tiền vì nạn nhân tự xác thực.
-            </p>
+            <p className="section-lede">Nguy hiểm nhất trước.</p>
+            <MoreText label="Cách tính">
+              <p>
+                Xếp theo mức nguy hiểm: lọt hoàn toàn trước, rồi theo số tiền lọt. Lệnh bị giữ lại được tính ngăn{" "}
+                {formatInt((tactics[0]?.result.hold_stop_bp ?? 5000) / 100)}% số tiền (giả định chỉnh được ở màn So sánh); yêu cầu sinh trắc
+                học không tính là ngăn tiền vì nạn nhân tự xác thực.
+              </p>
+            </MoreText>
           </div>
           <ol className="space-y-4">
             {tactics.slice(0, TOP).map((t) => (
@@ -218,54 +225,71 @@ function TacticCard({ t, sid }: { t: Tactic; sid: string }) {
 
       <p className="text-sm leading-6 text-muted">{t.rationale_vi}</p>
 
-      <ul className="flex flex-wrap gap-1.5" aria-label="Tham số thủ đoạn">
-        {paramChips(t.params).map((c) => (
-          <li key={c} className="chip num font-normal">
-            {c}
-          </li>
-        ))}
-      </ul>
+      <p className="num text-sm">
+        Tiền nạn nhân lọt{" "}
+        <strong className={r.fn_loss > 0 ? "text-fail" : "text-pass"}>{formatVnd(r.fn_loss)}</strong>
+        <span className="text-muted">
+          {" "}
+          / {formatVnd(r.loss_total)} · ngăn được {stoppedPct}%
+        </span>
+      </p>
 
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="well p-3">
-          <dt className="label">Tiền nạn nhân lọt</dt>
-          <dd className={`num mt-0.5 text-lg font-semibold ${r.fn_loss > 0 ? "text-fail" : "text-pass"}`}>{formatVnd(r.fn_loss)}</dd>
-          <dd className="num text-xs text-muted">
-            trên {formatVnd(r.loss_total)} · ngăn được {stoppedPct}%
-          </dd>
-        </div>
-        <div className="well p-3">
-          <dt className="label">Lệnh của nạn nhân bị giữ/chặn</dt>
-          <dd className="num mt-0.5 text-lg font-semibold">
-            {r.loss_stopped_count}/{r.loss_count}
-          </dd>
-          {r.loss_auth_biometric > 0 && <dd className="text-xs text-muted">{r.loss_auth_biometric} lệnh phải sinh trắc học</dd>}
-        </div>
-        <div className="well p-3">
-          <dt className="label">Dòng tiền chuyển tiếp bị giữ</dt>
-          <dd className="num mt-0.5 text-lg font-semibold">{formatVnd(r.mule_flow_stopped)}</dd>
-          <dd className="num text-xs text-muted">trên {formatVnd(r.mule_flow_total)}</dd>
-        </div>
-      </dl>
-
-      <div className="space-y-1.5">
-        <p className="label">Luật khớp với giao dịch của thủ đoạn</p>
-        {r.rules_fired.length === 0 ? (
-          <p className="text-sm">Không luật nào khớp.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {r.rules_fired.map((f) => (
-              <li key={f.rule_id} className={`chip ${f.stops ? "tone-pass" : ""}`}>
-                <span className="font-mono">{f.rule_id}</span>
-                <span className="font-normal">
-                  {[f.loss_tx ? `${f.loss_tx} lệnh nạn nhân` : "", f.mule_tx ? `${f.mule_tx} lệnh chuyển tiếp` : ""].filter(Boolean).join(", ")}
-                  {f.stops ? " · giữ/chặn" : " · không giữ"}
-                </span>
+      <details className="group text-sm">
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <Icon name="chevron" className="size-3 transition-transform group-open:rotate-90" />
+          Chi tiết thủ đoạn
+        </summary>
+        <div className="space-y-4 pt-2">
+          <ul className="flex flex-wrap gap-1.5" aria-label="Tham số thủ đoạn">
+            {paramChips(t.params).map((c) => (
+              <li key={c} className="chip num font-normal">
+                {c}
               </li>
             ))}
           </ul>
-        )}
-      </div>
+
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className="well p-3">
+              <dt className="label">Tiền nạn nhân lọt</dt>
+              <dd className={`num mt-0.5 text-lg font-semibold ${r.fn_loss > 0 ? "text-fail" : "text-pass"}`}>{formatVnd(r.fn_loss)}</dd>
+              <dd className="num text-xs text-muted">
+                trên {formatVnd(r.loss_total)} · ngăn được {stoppedPct}%
+              </dd>
+            </div>
+            <div className="well p-3">
+              <dt className="label">Lệnh của nạn nhân bị giữ/chặn</dt>
+              <dd className="num mt-0.5 text-lg font-semibold">
+                {r.loss_stopped_count}/{r.loss_count}
+              </dd>
+              {r.loss_auth_biometric > 0 && <dd className="text-xs text-muted">{r.loss_auth_biometric} lệnh phải sinh trắc học</dd>}
+            </div>
+            <div className="well p-3">
+              <dt className="label">Dòng tiền chuyển tiếp bị giữ</dt>
+              <dd className="num mt-0.5 text-lg font-semibold">{formatVnd(r.mule_flow_stopped)}</dd>
+              <dd className="num text-xs text-muted">trên {formatVnd(r.mule_flow_total)}</dd>
+            </div>
+          </dl>
+
+          <div className="space-y-1.5">
+            <p className="label">Luật khớp với giao dịch của thủ đoạn</p>
+            {r.rules_fired.length === 0 ? (
+              <p className="text-sm">Không luật nào khớp.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-1.5">
+                {r.rules_fired.map((f) => (
+                  <li key={f.rule_id} className={`chip ${f.stops ? "tone-pass" : ""}`}>
+                    <span className="font-mono">{f.rule_id}</span>
+                    <span className="font-normal">
+                      {[f.loss_tx ? `${f.loss_tx} lệnh nạn nhân` : "", f.mule_tx ? `${f.mule_tx} lệnh chuyển tiếp` : ""].filter(Boolean).join(", ")}
+                      {f.stops ? " · giữ/chặn" : " · không giữ"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </details>
 
       {t.counter_rule_vi && (
         <div className="rounded-md border border-accent-line p-3.5">

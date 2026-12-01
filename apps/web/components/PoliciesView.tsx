@@ -73,9 +73,7 @@ export function PoliciesView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="page-title">Bộ luật</h1>
-          <p className="page-lede">
-            Mọi luật trong sandbox của bạn: luật đang chạy và luật nháp. Bấm “Kiểm lại” để mở một luật ở màn Viết & kiểm luật.
-          </p>
+          <p className="page-lede">Luật đang chạy và luật nháp trong sandbox của bạn.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ImportExport sid={sid} onImported={reload} />
@@ -148,11 +146,7 @@ export function PoliciesView() {
                 </td>
                 <td className="max-w-[60ch]">
                   <p className="font-medium">{r.name}</p>
-                  {r.render && (
-                    <div className="mt-0.5 text-muted">
-                      <RuleSentence render={r.render} compact />
-                    </div>
-                  )}
+                  {r.render && <RuleRow render={r.render} />}
                 </td>
                 <td className="whitespace-nowrap">
                   <span className={`chip text-xs ${r.kind === "REGULATORY" ? "tone-accent" : "text-muted"}`}>{KIND_VI[r.kind]}</span>
@@ -188,6 +182,19 @@ export function PoliciesView() {
         <SopImport sid={sid} onSaved={reload} />
         <DatasetUpload sid={sid} />
       </section>
+    </div>
+  );
+}
+
+/** Câu luật thu về một dòng; bấm "Xem đủ" để đọc hết (bảng luật không thành một bức tường chữ). */
+function RuleRow({ render }: { render: NonNullable<Rule["render"]> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-0.5 text-muted">
+      <RuleSentence render={render} compact className={open ? "" : "line-clamp-1"} />
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-xs text-muted underline-offset-2 hover:text-foreground hover:underline">
+        {open ? "Thu gọn" : "Xem đủ"}
+      </button>
     </div>
   );
 }

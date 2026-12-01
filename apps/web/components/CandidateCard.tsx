@@ -1,3 +1,4 @@
+import { MoreText } from "@/components/MoreText";
 import { RuleSentence } from "@/components/RuleSentence";
 import { SourceTag } from "@/components/SourceTag";
 import { VerdictBadge } from "@/components/VerdictBadge";
@@ -74,30 +75,24 @@ export function CandidateCard({
 
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
           {[
-            {
-              k: "Còn giữ ý định ban đầu",
-              v: coverage,
-              note: "phần giao dịch luật gốc nhắm tới mà bản sửa vẫn xử lý như cũ",
-              strong: true,
-            },
-            { k: "Tổn thất ròng trên 6 ngày", v: formatVnd(c.l_net), note: "lọt gian lận + chi phí duyệt + mất do khách bỏ", strong: true },
+            { k: "Còn giữ ý định ban đầu", v: coverage, strong: true },
+            { k: "Tổn thất ròng trên 6 ngày", v: formatVnd(c.l_net), strong: true },
             { k: "So với bộ luật hiện hành", v: signed(dl, formatVnd), tone: dl < 0 ? "text-pass" : dl > 0 ? "text-fail" : "" },
             { k: "Giao dịch thật phải sinh trắc học", v: signed(friction, (x) => `${formatInt(x)} giao dịch`) },
           ].map((m) => (
             <div key={m.k} className="space-y-0.5 bg-surface p-3">
               <dt className="label">{m.k}</dt>
               <dd className={`num ${m.strong ? "text-base font-semibold" : "text-sm font-medium"} ${m.tone ?? ""}`}>{m.v}</dd>
-              {m.note && <dd className="text-xs leading-4 text-muted">{m.note}</dd>}
             </div>
           ))}
         </dl>
 
         {(c.rationale_vi || c.intent_lost_vi) && (
-          <div className="space-y-1 text-sm leading-6">
-            {c.rationale_vi && <p>{c.rationale_vi}</p>}
+          <MoreText label="Vì sao sửa như vậy">
+            {c.rationale_vi && <p className="text-foreground">{c.rationale_vi}</p>}
             {c.intent_preserved_vi && <p className="text-pass">Giữ: {c.intent_preserved_vi}</p>}
-            {c.intent_lost_vi && <p className="text-muted">Bỏ: {c.intent_lost_vi}</p>}
-          </div>
+            {c.intent_lost_vi && <p>Bỏ: {c.intent_lost_vi}</p>}
+          </MoreText>
         )}
 
         {used ? (
