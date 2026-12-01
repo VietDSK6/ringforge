@@ -27,6 +27,7 @@ Phiên bản tài liệu: 1.0 · Ngày: 26/11/2026 · Dựa trên bản chốt R
 | `08_EVALUATION_PLAN.md` | Fixture, ablation A/B/C/D, chỉ số, cách báo cáo trung thực | Ngày 01/12 |
 | `09_IMPLEMENTATION_PLAN.md` | Lịch làm việc từng ngày cho một người, task có ước lượng, điểm cắt scope, việc giao thành viên 2 | Hằng ngày |
 | `10_SUBMISSION_AND_PITCH.md` | Checklist nộp bài, dàn ý slide 10 trang, kịch bản video 3 phút, README mẫu, câu hỏi BTC | 02–03/12 |
+| `11_CONTEXTUAL_POLICY_SELECTION_PLAN.md` | Kết hợp hai phương án A/B theo điều kiện: cách chọn điều kiện, kiểm chứng bộ kết hợp, gửi duyệt | Khi sửa màn So sánh hoặc luồng duyệt |
 
 Thứ tự đọc khi bắt đầu code: 01 → 02 → 03 → 04 → 06 → 09. Các file còn lại đọc khi tới phần việc tương ứng.
 
