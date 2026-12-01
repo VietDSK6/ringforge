@@ -18,9 +18,16 @@ const mono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ringforge.ai2p.id.vn";
+const DESCRIPTION = "CI/CD cho chính sách rủi ro — kiểm chứng hình thức bộ luật chống gian lận.";
+
+// Icon (app/icon.svg, apple-icon.png, favicon.ico) và ảnh chia sẻ (app/opengraph-image.jpg) do Next.js tự gắn theo tên file.
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "RingForge",
-  description: "CI/CD cho chính sách rủi ro — kiểm chứng hình thức bộ luật chống gian lận.",
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "RingForge", locale: "vi_VN", title: "RingForge", description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

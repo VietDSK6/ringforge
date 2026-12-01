@@ -201,11 +201,12 @@ Nhanh nhất: **New → Blueprint** → chọn repo; Render đọc [`render.yaml
 ## Công cụ AI
 
 - **Dùng khi phát triển:** **Claude Code** (Anthropic, model Claude Opus 5.5) hỗ trợ dựng khung, viết mã, test và tài liệu theo đặc tả trong `docs/`; prompt các phiên làm việc lưu ở [`KICKOFF_PROMPTS.md`](KICKOFF_PROMPTS.md). Mọi thay đổi do đội đọc lại và chịu trách nhiệm.
+- **Dùng cho nhận diện thương hiệu:** công cụ tạo ảnh tích hợp của OpenAI (`image_gen` trong Codex) sinh các phương án logo con triện, bản dấu mực và nền ảnh chia sẻ link theo brief của đội. Logo dùng trong sản phẩm được dựng lại thủ công thành SVG từ phương án đội chọn (`apps/web/public/brand/ringforge-seal.svg`, `apps/web/app/icon.svg`); ảnh chia sẻ link ghép chữ bằng HTML + IBM Plex Sans.
 - **Dùng trong sản phẩm:** `openai/gpt-6-luna` (dự phòng `openai/gpt-4o-mini`) qua OpenRouter, Chat Completions với Structured Outputs (JSON Schema strict, chỉ định tuyến tới nhà cung cấp hỗ trợ schema); đổi bằng `LLM_PROVIDER`/`LLM_MODEL`/`LLM_MODEL_FALLBACK`. Chốt sau khi chạy `eval/run_tune.py` ngày 27/11 trên 10 câu tune ([`eval/tune_report.md`](eval/tune_report.md)): hợp lệ schema ngay lần đầu 10/10, qua VC-01 10/10, đúng status 10/10, tương đương logic với gold (Z3) 8/9, 2,4–5,2 giây/câu. Kết quả AI cho 4 câu mẫu được ghi sẵn bằng chính model này (`data/seed/ai_cache.json`). Prompt có phiên bản: `compile.v1`, `compile_many.v1`, `repair.v1`, `pack_repair.v1`, `interpret.v1`, `summary.v1`, `redteam.v1` (`services/api/app/ai/prompts/`). Kết quả AI cho câu mẫu, đoạn quy trình mẫu và red team trên bộ luật seed được ghi sẵn bằng cùng model (`eval/build_ai_cache.py`).
 
 ## Tài sản có sẵn
 
-Không dùng template hay thư viện component UI có sẵn. Khung ban đầu của web tạo bằng `create-next-app` (Next.js). Bảng màu biểu đồ dùng bảng màu phân loại mặc định của hướng dẫn trực quan hóa dữ liệu, đã kiểm độ tương phản và mù màu. Font chữ: **IBM Plex Sans** và **IBM Plex Mono** (IBM, SIL Open Font License 1.1), tải qua `next/font/google` và tự host khi build. Biểu tượng điều hướng do đội tự vẽ bằng SVG nội tuyến.
+Không dùng template hay thư viện component UI có sẵn. Khung ban đầu của web tạo bằng `create-next-app` (Next.js). Bảng màu biểu đồ dùng bảng màu phân loại mặc định của hướng dẫn trực quan hóa dữ liệu, đã kiểm độ tương phản và mù màu. Font chữ: **IBM Plex Sans** và **IBM Plex Mono** (IBM, SIL Open Font License 1.1), tải qua `next/font/google` và tự host khi build. Biểu tượng điều hướng do đội tự vẽ bằng SVG nội tuyến. Logo con triện (vòng gần khép kín, ô vuông ở chỗ hở là phản ví dụ) do đội định hướng, phác thảo bằng công cụ tạo ảnh AI (xem mục Công cụ AI) rồi dựng lại thành SVG; màu son `#C8372D` chỉ dùng cho logo.
 
 ## Thư viện mã nguồn mở
 
