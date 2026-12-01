@@ -242,7 +242,6 @@ export function CompareView() {
         {data && <LnetStackedBar rows={chartRows} />}
         {data && <ScenarioTable uid={uid} rows={rows} />}
       </section>
-      <ContextualCompare key={JSON.stringify([sid, payload.length])} sid={sid} variants={payload} assumptions={assumptions} />
 
       <section aria-labelledby={`${uid}-assume`} className="panel space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -398,6 +397,9 @@ export function CompareView() {
           })}
         </ul>
       </section>
+
+      {/* Nâng cao (docs/11): thu gọn mặc định, đặt cuối trang để không chen vào câu chuyện Demo 3. */}
+      <ContextualCompare key={JSON.stringify([sid, payload.length])} sid={sid} variants={payload} assumptions={assumptions} />
     </div>
   );
 }

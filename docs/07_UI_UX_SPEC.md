@@ -77,6 +77,7 @@ Bố cục 2 cột:
 - Biểu đồ cột chồng (Recharts) thành phần L_net theo phương án.
 - Bảng phân rã theo kịch bản (mule, chiếm tài khoản, flash-sale, khách thân thiết).
 - Panel thanh trượt giả định (có tag "giả định — không phải số thật"): hiệu quả khoảng dừng, chi phí duyệt, tỷ lệ bỏ giao dịch, biên lợi nhuận. Kéo → tính lại (debounce 300 ms).
+- Cuối trang, thu gọn mặc định: "Nâng cao: kết hợp hai phương án theo điều kiện" ([docs/11](11_CONTEXTUAL_POLICY_SELECTION_PLAN.md)). Chọn phương án A, B (hoặc tự nhập thay đổi luật dạng JSON) → "Tìm điều kiện kết hợp" → khung kết luận: "Nên kết hợp hai phương án" / "Nên giữ một phương án: …" / "Chưa dùng được cách kết hợp này", câu điều kiện ("nếu số tiền từ 2.000.000 đ trở lên thì dùng B (…), còn lại dùng A (…)"), badge kiểm chứng, bảng ngày 5–6 (Chỉ dùng A / Chỉ dùng B / Kết hợp theo điều kiện), số liệu ngày 1–4 thu gọn. Chỉ khi "Nên kết hợp" mới có nút "Gửi phương án kết hợp để duyệt". Đổi phương án hoặc giả định thì kết quả cũ bị ẩn, phải tìm lại. Trên dữ liệu seed các cặp của Demo 3 đều ra "giữ một phương án".
 
 ### 3.6 Đổi quy định — Policy Pack (Demo 2)
 - Đầu trang: một câu giải thích Policy Pack bằng lời thường, rồi danh sách **N quy định bắt buộc** (mô tả tiếng Việt, mã + nguồn chữ nhỏ) — để người đọc biết bộ luật bị kiểm theo cái gì.
