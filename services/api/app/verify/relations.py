@@ -7,7 +7,7 @@ from typing import Any
 import z3
 
 from app.verify.checks import TIMEOUT_MS, solver_status
-from app.verify.encoder import domain, enc, make_vars
+from app.verify.encoder import domain, enc, make_vars, outcome
 
 
 def _unsat(build, params: dict[str, Any], timeout_ms: int) -> str:
@@ -27,3 +27,13 @@ def implies(a: dict[str, Any], b: dict[str, Any], params: dict[str, Any], timeou
 def equivalent(a: dict[str, Any], b: dict[str, Any], params: dict[str, Any], timeout_ms: int = TIMEOUT_MS) -> str:
     """a ⇔ b trên mọi giao dịch trong miền? "YES" | "NO" | "UNKNOWN"."""
     return _unsat(lambda v, ctx: enc(a, v, params, ctx) != enc(b, v, params, ctx), params, timeout_ms)
+
+
+def selection_equivalent(compiled, first, second, gate, params, timeout_ms: int = TIMEOUT_MS) -> str:
+    """Bộ DSL có cùng quyết định, xác thực và miễn trừ với nhánh được chọn trên toàn miền?"""
+    def differs(v, ctx):
+        condition = enc(gate, v, params, ctx)
+        outputs = [outcome(rules, v, params, ctx) for rules in (compiled, first, second)]
+        return z3.Or([actual != z3.If(condition, left, right) for actual, left, right in zip(*outputs)])
+
+    return _unsat(differs, params, timeout_ms)

@@ -16,6 +16,7 @@ from app.ai.repair_task import propose_repairs
 from app.ai.tasks import MAX_TEXT, cache_key, compile_requirement, lookup_cache
 from app.api.errors import AppError
 from app.backtest.metrics import Assumptions, delta, run_backtest
+from app.backtest.contextual import select_contextual
 from app.config import settings
 from app.data.loader import transactions
 from app.dsl.render_vi import PARAM_LABELS_VI, describe_invariant, render_rule
@@ -90,6 +91,7 @@ def put_rule(sid: str, rule_id: str, rule: Annotated[dict[str, Any], Body()], db
     if clean is None:
         return {"saved": False, "checks": [i.to_dict() for i in issues]}
     saved = repo.save_rule(db, sid, clean)
+    db.commit()
     return {"saved": True, "rule": with_sentence(saved, pack)}
 
 
@@ -318,6 +320,35 @@ class Variant(BaseModel):
 class BacktestRequest(BaseModel):
     variants: list[Variant] = Field(default_factory=list, max_length=MAX_VARIANTS)
     assumptions: Assumptions = Field(default_factory=Assumptions)
+
+
+class ContextualRequest(BaseModel):
+    variants: list[Variant] = Field(min_length=2, max_length=2)
+    assumptions: Assumptions = Field(default_factory=Assumptions)
+
+
+@router.post("/{sid}/backtest/contextual", summary="Tìm điều kiện chọn bộ luật A/B")
+def contextual_session(sid: str, req: ContextualRequest, db: Db) -> dict[str, Any]:
+    from app.api.approvals import ChangeItem, _normalize, _proposed
+
+    repo.get_session(db, sid)
+    current, pack = repo.current_rules(db, sid), repo.current_pack(db, sid)
+    pair = []
+    for variant in req.variants:
+        items, issues = _normalize([ChangeItem(**ch.model_dump()) for ch in variant.rule_changes], current, pack)
+        ids = [it["rule_id"] for it in items]
+        if issues or len(set(ids)) != len(ids):
+            raise AppError(422, "VALIDATION_ERROR", f"Thay đổi không hợp lệ hoặc trùng ID trong {variant.name}.",
+                           [issue.to_dict() for issue in issues])
+        pair.append(_proposed(current, items))
+    started = time.perf_counter_ns()
+    result = select_contextual(current, pair, pack, transactions(), req.assumptions)
+    result.update(kind="contextual", base_hash=repo.stable_hash([current, pack]), inputs=req.model_dump())
+    elapsed = (time.perf_counter_ns() - started) // 1_000_000
+    run_id = repo.add_backtest_run(db, sid, req.model_dump(), result, elapsed)
+    repo.audit(db, sid, "system", "backtest.contextual", {"run_id": run_id, "status": result["status"]})
+    db.commit()
+    return result | {"backtest_run_id": run_id}
 
 
 def _apply_changes(base: list[dict[str, Any]], changes: list[RuleChange], pack: dict[str, Any]) -> tuple[list[dict[str, Any]], list[Issue]]:

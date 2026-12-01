@@ -1,5 +1,6 @@
 // Client gọi API RingForge. Lỗi API trả về dạng {error_code, message_vi} → ApiError.
 import type { Assumptions, AuditEvent, BacktestResponse, Catalog, ChangeSet, CompileManyResult, DatasetResponse, InterpretResult, PackRepairResponse, CompileResult, PackImpact, PatchOp, PolicyPack, RedteamResponse, RepairResponse, Rule, VerifyReport } from "./types";
+import type { ContextResult } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
@@ -58,7 +59,12 @@ export const api = {
       body: JSON.stringify({ variants, assumptions }),
       signal,
     }),
-  createChangeSet: (sid: string, items: unknown[], note = "") => post<ChangeSet>(`/sessions/${sid}/change-sets`, { items, note }),
+  contextual: (sid: string, variants: unknown[], assumptions: Assumptions, signal: AbortSignal) =>
+    request<ContextResult>(`/sessions/${sid}/backtest/contextual`, {
+      method: "POST", body: JSON.stringify({ variants, assumptions }), signal,
+    }),
+  createChangeSet: (sid: string, items: unknown[], note = "", assumptions?: Assumptions, source_backtest_run_id?: string) =>
+    post<ChangeSet>(`/sessions/${sid}/change-sets`, { items, note, assumptions, source_backtest_run_id }),
   changeSets: (sid: string) => request<{ change_sets: ChangeSet[] }>(`/sessions/${sid}/change-sets`),
   decide: (sid: string, id: string, decision: "approve" | "reject", note: string) =>
     post<ChangeSet>(`/sessions/${sid}/change-sets/${id}/decision`, { decision, note, role: "approver" }),

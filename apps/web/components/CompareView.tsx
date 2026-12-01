@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Busy } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
+import { ContextualCompare } from "@/components/ContextualCompare";
 import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { LnetStackedBar, type LnetRow } from "@/components/LnetStackedBar";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -105,7 +106,7 @@ export function CompareView() {
   const [variants, setVariants] = useState<VariantForm[]>(() => PRESETS.map((p, key) => ({ ...p, key })));
   const [assumptions, setAssumptions] = useState<Assumptions>(DEFAULT_ASSUMPTIONS);
   const [data, setData] = useState<BacktestResponse | null>(null);
-  const [sent, setSent] = useState<typeof payload>([]);
+  const [sent, setSent] = useState<{ variants: typeof payload; assumptions: Assumptions } | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,7 +123,7 @@ export function CompareView() {
       try {
         const res = await api.backtest(sid, payload, assumptions, ctrl.signal);
         setData(res);
-        setSent(payload);
+        setSent({ variants: payload, assumptions });
         setError(null);
       } catch (e) {
         if (!ctrl.signal.aborted) setError(e instanceof ApiError ? e.message : "Không tính được tổn thất.");
@@ -137,10 +138,10 @@ export function CompareView() {
   }, [sid, payload, assumptions]);
 
   async function proposeChangeSet(index: number) {
-    const change = sent[index];
-    if (!change) return;
+    const change = sent?.variants[index];
+    if (!sent || !change) return;
     try {
-      const cs = await api.createChangeSet(sid, [{ rule: change.rule_changes[0].rule }], `Phương án ${change.name} từ màn So sánh`);
+      const cs = await api.createChangeSet(sid, change.rule_changes, `Phương án ${change.name} từ màn So sánh`, sent.assumptions);
       router.push(`/s/${sid}/review?cs=${cs.id}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không tạo được đề xuất thay đổi.");
@@ -241,6 +242,7 @@ export function CompareView() {
         {data && <LnetStackedBar rows={chartRows} />}
         {data && <ScenarioTable uid={uid} rows={rows} />}
       </section>
+      <ContextualCompare key={JSON.stringify([sid, payload.length])} sid={sid} variants={payload} assumptions={assumptions} />
 
       <section aria-labelledby={`${uid}-assume`} className="panel space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

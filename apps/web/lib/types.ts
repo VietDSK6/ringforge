@@ -383,6 +383,10 @@ export interface ChangeSet {
   verify_run_id: string | null;
   backtest_run_id: string | null;
   summary: {
+    condition_vi?: string;
+    if_true?: "A" | "B";
+    if_false?: "A" | "B";
+    variants?: string[];
     verify: VerifyReport;
     backtest: { before: BacktestSummary; after: BacktestSummary; delta: Record<string, number>; days: number[] };
     semantic_diff: SemanticDiff;
@@ -399,6 +403,27 @@ export interface ChangeSet {
   decision_note: string | null;
   decided_at: string | null;
   created_at: string;
+}
+
+type ContextMetrics = Pick<BacktestResult, "l_net" | "fn_loss" | "fp_hold" | "fp_block" | "n_tx">;
+export interface ContextStage {
+  A: ContextMetrics;
+  B: ContextMetrics;
+  routed?: ContextMetrics;
+  branches?: { total: number; different: number; A: ContextMetrics; B: ContextMetrics }[];
+  gain?: number;
+}
+export interface ContextResult {
+  status: "recommended" | "keep_single" | "ineligible";
+  reason_vi: string;
+  backtest_run_id: string;
+  best?: string[];
+  condition_vi?: string;
+  if_true?: "A" | "B";
+  if_false?: "A" | "B";
+  verify?: VerifyReport;
+  items?: unknown[];
+  stages?: { train: ContextStage; validation: ContextStage };
 }
 
 export interface AuditEvent {

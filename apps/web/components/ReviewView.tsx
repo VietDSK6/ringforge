@@ -269,6 +269,18 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
         <span className="font-mono text-xs text-muted">Policy Pack {cs.pack_version}</span>
       </header>
       {cs.note && <p className="text-sm text-muted">Người đề xuất ghi: “{cs.note}”</p>}
+      {cs.summary.condition_vi && (
+        <Callout tone="info" title="Đề xuất chọn bộ luật theo ngữ cảnh">
+          <p>
+            Nếu {cs.summary.condition_vi} thì dùng bộ {cs.summary.if_true}, còn lại dùng bộ {cs.summary.if_false}.
+          </p>
+          {cs.summary.variants && cs.summary.variants.length === 2 && (
+            <p className="text-muted">
+              A: {cs.summary.variants[0]} · B: {cs.summary.variants[1]}
+            </p>
+          )}
+        </Callout>
+      )}
       <KeyFacts cs={cs} ownWarnings={warns.length} />
       <ul className="space-y-3">
         {cs.items.map((it) => (
