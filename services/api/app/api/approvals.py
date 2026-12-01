@@ -25,7 +25,7 @@ from app.dsl.render_vi import render_rule
 from app.dsl.validator import Issue, check_rule
 from app.store import repo
 from app.store.db import get_db
-from app.store.models import now
+from app.store.models import BacktestRunRow, now
 from app.verify.checks import verify_rules
 from app.verify.grounding import ground_findings
 from app.verify.semantic_diff import semantic_diff
@@ -45,6 +45,7 @@ class ChangeItem(BaseModel):
 
 
 class ChangeSetRequest(BaseModel):
+    source_backtest_run_id: str | None = Field(default=None, max_length=36)
     items: list[ChangeItem] = Field(min_length=1, max_length=10)
     note: str = Field(default="", max_length=1000, description="Ghi chú của người đề xuất")
     assumptions: Assumptions = Field(default_factory=Assumptions)
@@ -121,6 +122,21 @@ def create_change_set(sid: str, req: ChangeSetRequest, db: Db) -> dict[str, Any]
     repo.get_session(db, sid)
     pack = repo.current_pack(db, sid)
     current = repo.current_rules(db, sid)
+    source = {}
+    if req.source_backtest_run_id:
+        run = db.get(BacktestRunRow, req.source_backtest_run_id)
+        if run is None or run.session_id != sid:
+            raise AppError(404, "NOT_FOUND", "Không tìm thấy lần so sánh trong phiên.")
+        data = run.result
+        raw_items = [it.model_dump(exclude_none=True) for it in req.items]
+        if (data.get("kind") != "contextual" or data.get("status") != "recommended"
+                or data.get("base_hash") != repo.stable_hash([current, pack])
+                or raw_items != data.get("items") or req.assumptions.model_dump() != data["inputs"]["assumptions"]):
+            raise AppError(409, "STALE_PROPOSAL", "Đề xuất đã thay đổi. Hãy tính lại ở màn So sánh.")
+        source = {"source_backtest_run_id": run.id, "base_hash": data["base_hash"],
+                  "assumptions": req.assumptions.model_dump(), "condition_vi": data["condition_vi"],
+                  "if_true": data["if_true"], "if_false": data["if_false"],
+                  "variants": [v["name"] for v in data["inputs"]["variants"]], "stages": data["stages"]}
     items, issues = _normalize(req.items, current, pack)
     if issues:
         raise AppError(422, "VALIDATION_ERROR", "Change set không hợp lệ.", [i.to_dict() for i in issues])
@@ -143,11 +159,11 @@ def create_change_set(sid: str, req: ChangeSetRequest, db: Db) -> dict[str, Any]
     row = repo.add_change_set(
         db, sid, items=items, pack_version=pack["version"], state=state, verify_run_id=verify_run_id,
         backtest_run_id=backtest_run_id, note=req.note,
-        summary={"verify": report, "backtest": backtest, "semantic_diff": diff, "base_rules": current},
+        summary={"verify": report, "backtest": backtest, "semantic_diff": diff, "base_rules": current, **source},
     )
     repo.audit(db, sid, "user:proposer", "changeset.create", {
         "change_set_id": row.id, "items": [f"{i['op']}:{i['rule_id']}" for i in items], "verdict": report["verdict"],
-        "verify_run_id": verify_run_id,
+        "verify_run_id": verify_run_id, "source_backtest_run_id": req.source_backtest_run_id,
     })
     db.commit()
     return repo.change_set_dict(row)
@@ -171,6 +187,7 @@ def get_change_set(sid: str, cs_id: str, db: Db) -> dict[str, Any]:
 @router.post("/{sid}/change-sets/{cs_id}/decision", summary="Phê duyệt / từ chối", description="Phê duyệt / từ chối; từ chối phê duyệt nếu kiểm chứng FAIL.")
 def decide(sid: str, cs_id: str, req: DecisionRequest, db: Db) -> dict[str, Any]:
     repo.get_session(db, sid)
+    db.flush()  # Serialize session writes before loading the change set and current rules.
     row = _get(db, sid, cs_id)
     if row.state in ("APPROVED", "REJECTED"):  # DRAFT, VERIFIED, SHADOW còn mở
         raise AppError(409, "ALREADY_DECIDED", f"Change set đã được {'phê duyệt' if row.state == 'APPROVED' else 'từ chối'} trước đó.")
@@ -185,7 +202,10 @@ def decide(sid: str, cs_id: str, req: DecisionRequest, db: Db) -> dict[str, Any]
 
     # Phê duyệt: kiểm chứng lại với bộ luật + Policy Pack HIỆN TẠI.
     pack = repo.current_pack(db, sid)
-    proposed = _proposed(repo.current_rules(db, sid), row.items)
+    current = repo.current_rules(db, sid)
+    if row.summary.get("source_backtest_run_id") and row.summary["base_hash"] != repo.stable_hash([current, pack]):
+        raise AppError(409, "STALE_PROPOSAL", "Bộ luật hoặc Policy Pack đã đổi. Hãy tính lại đề xuất.")
+    proposed = _proposed(current, row.items)
     report = verify_rules(proposed, pack)
     if report["verdict"] not in PASSING:
         repo.audit(db, sid, "user:approver", "changeset.approve_blocked", {
@@ -221,7 +241,9 @@ def shadow(sid: str, cs_id: str, db: Db, req: ShadowRequest | None = None) -> di
         raise AppError(409, "SHADOW_NOT_ALLOWED", "Chỉ chạy shadow cho change set đã qua kiểm chứng và chưa bị từ chối.")
     pack = repo.current_pack(db, sid)
     base = row.summary.get("base_rules") or repo.current_rules(db, sid)
-    result = run_shadow(base, _proposed(base, row.items), pack, transactions(), (req or ShadowRequest()).assumptions)
+    assumptions = (Assumptions(**row.summary["assumptions"]) if row.summary.get("source_backtest_run_id")
+                   else (req or ShadowRequest()).assumptions)
+    result = run_shadow(base, _proposed(base, row.items), pack, transactions(), assumptions)
     if row.state == "VERIFIED":
         row.state = "SHADOW"
     row.summary = dict(row.summary) | {"shadow": result}

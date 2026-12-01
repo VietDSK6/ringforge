@@ -265,6 +265,7 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
         <span className="font-mono text-xs text-muted">Policy Pack {cs.pack_version}</span>
       </header>
       {cs.note && <p className="text-sm text-muted">Người đề xuất ghi: “{cs.note}”</p>}
+      {cs.summary.condition_vi && <p>Nếu {cs.summary.condition_vi} thì dùng bộ {cs.summary.if_true}, còn lại dùng bộ {cs.summary.if_false}. A và B lần lượt là {cs.summary.variants?.join(" và ")}.</p>}
       <SummaryBlock cs={cs} onDone={onDecided} />
 
       <ul className="space-y-3">

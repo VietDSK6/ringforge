@@ -172,7 +172,7 @@ def save_rule(db: Session, sid: str, rule: dict[str, Any], actor: str = "user:pr
     body = copy.deepcopy(rule) | {"version": version}
     db.add(RuleRow(session_id=sid, rule_id=rule["id"], version=version, body=body, status=body["status"], ordinal=ordinal))
     audit(db, sid, actor, "rule.save", {"rule_id": rule["id"], "version": version, "status": body["status"]})
-    db.commit()
+    db.flush()
     return body
 
 
