@@ -75,31 +75,31 @@
   <section class="demos">
     <article class="demo">
       <h2>1 · Bắt lỗi chuyên viên bỏ sót</h2>
-      <p class="where">Thẻ “Bắt lỗi chuyên viên bỏ sót” → Rule Studio</p>
+      <p class="where">Thẻ “Bắt lỗi chuyên viên bỏ sót” → màn Viết &amp; kiểm luật</p>
       <ol>
         <li>Giữ hoặc sửa câu luật mẫu “khách thân thiết… không cần xác thực thêm”, bấm <b>Biên dịch</b>.</li>
         <li>Bấm <b>Kiểm chứng</b>.</li>
-        <li>Bấm <b>Sửa bằng AI</b>, chọn một bản sửa, rồi <b>Tạo change set để duyệt</b>.</li>
+        <li>Bấm <b>Sửa bằng AI</b>, <b>Dùng bản này</b> ở một bản sửa, rồi <b>Gửi duyệt</b>.</li>
       </ol>
-      <p class="see">Bạn thấy: giao dịch <b>10.000.001 đ</b> lọt qua sinh trắc học; số giao dịch và số tiền trong dữ liệu rơi vào vùng lỗi; ở màn Duyệt, nút phê duyệt bị khóa khi còn vi phạm.</p>
+      <p class="see">Bạn thấy: giao dịch <b>10.000.001 đ</b> lọt qua sinh trắc học; số giao dịch trong dữ liệu rơi vào lỗ hổng; phần 2 (câu QR): lỗ hổng dữ liệu cũ có 0 giao dịch, chỉ Z3 bắt được.</p>
     </article>
     <article class="demo">
       <h2>2 · Quy định thay đổi</h2>
-      <p class="where">Thẻ “Quy định thay đổi” → Policy Pack</p>
+      <p class="where">Thẻ “Quy định thay đổi” → màn Đổi quy định</p>
       <ol>
         <li>Ngưỡng sinh trắc học/lần đã điền sẵn 10 → 5 triệu (kịch bản giả lập).</li>
         <li>Bấm <b>Phân tích tác động</b>.</li>
-        <li>Lưu bản sửa tất định, hoặc bấm <b>Sửa bằng AI</b> trên thẻ luật bị báo.</li>
+        <li>Lưu bản sửa tự động, hoặc bấm <b>Sửa bằng AI</b> trên thẻ luật cần sửa.</li>
       </ol>
-      <p class="see">Bạn thấy: luật LG-07 viết cứng 10.000.000 bị báo <b>không còn tương thích</b> kèm giao dịch nhân chứng; luật dùng tham số tự đúng; số giao dịch thật phải sinh trắc học thêm.</p>
+      <p class="see">Bạn thấy: luật LG-07 ghi cứng 10.000.000 bị báo <b>cần sửa</b> kèm một giao dịch cụ thể; luật tham chiếu ngưỡng tự cập nhật; số giao dịch thật phải sinh trắc học thêm.</p>
     </article>
     <article class="demo">
       <h2>3 · Chọn luật ít tổn thất nhất</h2>
-      <p class="where">Thẻ “Chọn luật ít tổn thất nhất” → So sánh</p>
+      <p class="where">Thẻ “Chọn luật ít tổn thất nhất” → màn So sánh phương án</p>
       <ol>
         <li>Xem bốn phương án chặn khoản nạn nhân chuyển cho mule: cửa sổ 15/30/60 phút, giữ hay chặn.</li>
         <li>Kéo thanh trượt <b>Hiệu quả khoảng dừng</b> lên 100%.</li>
-        <li>Bấm <b>Tạo change set cho phương án này</b>.</li>
+        <li>Bấm <b>Gửi phương án này để duyệt</b>.</li>
       </ol>
       <p class="see">Bạn thấy: bảng tổn thất ròng (VNĐ), lọt gian lận, chặn nhầm; thứ hạng đổi khi giả định đổi; flash-sale cho thấy giao dịch thật bị giữ nhầm.</p>
     </article>
@@ -111,7 +111,7 @@
       <ul>
         <li><b>Bộ luật:</b> nhập/xuất JSON; dán đoạn quy trình viết bằng lời → nhiều luật, kiểm chứng cả bộ; tải CSV giao dịch (có file mẫu).</li>
         <li><b>Thử phá luật:</b> AI đóng vai kẻ gian thử né luật; hệ thống mô phỏng, tính tiền nạn nhân lọt.</li>
-        <li><b>Rule Studio · Policy Pack · Duyệt:</b> gõ luật bất kỳ; dán mô tả quy định mới để AI đề xuất bản vá; shadow và nhật ký người/AI.</li>
+        <li><b>Viết &amp; kiểm luật · Đổi quy định · Duyệt:</b> gõ luật bất kỳ; dán mô tả quy định mới để AI đề xuất thay đổi; chạy thử ngày 7 và nhật ký người/AI.</li>
       </ul>
     </div>
     <div>

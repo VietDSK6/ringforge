@@ -17,7 +17,7 @@ const MAIN = new Set([
 export function CounterexampleCard({
   check,
   catalog,
-  title = "Giao dịch phản ví dụ (do hệ thống tìm)",
+  title = "Giao dịch cụ thể do Z3 tìm ra",
 }: {
   check: { counterexample?: Transaction; outcome?: Outcome; outcomes?: { before: Outcome; after: Outcome } };
   catalog: Catalog | null;

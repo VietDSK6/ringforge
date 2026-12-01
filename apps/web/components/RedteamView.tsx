@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
+import { Busy } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
+import { Icon } from "@/components/Icon";
 import { SourceTag } from "@/components/SourceTag";
 import { ApiError, api } from "@/lib/api";
 import { formatInt, formatVnd } from "@/lib/format";
@@ -15,6 +17,9 @@ const VERDICT: Record<TacticVerdict, { label: string; tone: string; order: numbe
   PARTIAL: { label: "Bị giữ một phần", tone: "tone-warn", order: 1 },
   CAUGHT: { label: "Bị giữ toàn bộ", tone: "tone-pass", order: 2 },
 };
+
+// Số thủ đoạn hiện đầy đủ; phần còn lại thu gọn để trang không quá dài.
+const TOP = 3;
 
 const CASHOUT_VI: Record<TacticParams["cashout_channel"], string> = {
   P2P: "sang tài khoản trung gian",
@@ -80,8 +85,8 @@ export function RedteamView() {
       <header>
         <h1 className="page-title">Thử phá luật</h1>
         <p className="page-lede">
-          AI đóng vai kẻ gian, thử các thủ đoạn né bộ luật đang chạy. Hệ thống tự sinh giao dịch của từng thủ đoạn trên dữ liệu tổng hợp, chạy
-          đúng bộ luật và tính số tiền lọt — AI chỉ chọn thủ đoạn, không tính tiền và không tự sửa luật.
+          AI đóng vai kẻ gian, nghĩ ra thủ đoạn né bộ luật đang chạy. Hệ thống tạo giao dịch theo từng thủ đoạn, cho bộ luật xử lý và tính số
+          tiền lọt. AI chỉ chọn thủ đoạn; không tính tiền, không tự sửa luật.
         </p>
       </header>
 
@@ -90,14 +95,13 @@ export function RedteamView() {
           <h2 id={`${uid}-sum`} className="section-title">
             Kết quả trên bộ luật hiện tại
           </h2>
-          <p role="status" className="flex items-center gap-2 text-sm text-muted">
-            {running && <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-accent border-t-transparent" />}
-            {running
-              ? "Đang sinh giao dịch và chạy bộ luật…"
-              : data
-                ? `${data.rules_active} luật · tính trong ${formatInt(data.ms)} ms · hệ thống tính`
-                : ""}
-          </p>
+          {running ? (
+            <Busy label="AI đang nghĩ thủ đoạn; hệ thống tạo giao dịch và chạy bộ luật…" hint="thường 5–30 giây" />
+          ) : (
+            <p role="status" className="text-sm text-muted">
+              {data ? `${data.rules_active} luật · tính trong ${formatInt(data.ms)} ms · hệ thống tính` : ""}
+            </p>
+          )}
         </div>
 
         {error && (
@@ -148,7 +152,7 @@ export function RedteamView() {
             Chạy lại với bộ luật hiện tại
           </button>
           <Link href={`/s/${sid}/studio`} className="btn btn-secondary">
-            Viết luật mới trong Rule Studio
+            Viết luật mới
           </Link>
         </div>
       </section>
@@ -166,12 +170,27 @@ export function RedteamView() {
             </p>
           </div>
           <ol className="space-y-4">
-            {tactics.map((t) => (
+            {tactics.slice(0, TOP).map((t) => (
               <li key={t.id}>
                 <TacticCard t={t} sid={sid} />
               </li>
             ))}
           </ol>
+          {tactics.length > TOP && (
+            <details className="group panel">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium sm:px-5 [&::-webkit-details-marker]:hidden">
+                <Icon name="chevron" className="size-3.5 text-muted transition-transform group-open:rotate-90" />
+                Xem thêm {tactics.length - TOP} thủ đoạn ít nguy hiểm hơn
+              </summary>
+              <ol className="space-y-4 border-t border-line p-4 sm:p-5">
+                {tactics.slice(TOP).map((t) => (
+                  <li key={t.id}>
+                    <TacticCard t={t} sid={sid} />
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
         </section>
       )}
     </div>
@@ -258,7 +277,7 @@ function TacticCard({ t, sid }: { t: Tactic; sid: string }) {
             href={`/s/${sid}/studio?text=${encodeURIComponent(t.counter_rule_vi)}`}
             className="btn btn-outline-accent btn-sm mt-3"
           >
-            Mở trong Rule Studio để biên dịch và kiểm chứng
+            Kiểm chứng luật này ở màn Viết & kiểm luật
           </Link>
         </div>
       )}

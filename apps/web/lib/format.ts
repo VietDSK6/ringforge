@@ -6,11 +6,12 @@ const intFmt = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 export const formatInt = (n: number) => intFmt.format(n);
 export const formatVnd = (n: number) => `${intFmt.format(n)} đ`;
 
-export const KIND_VI: Record<RuleKind, string> = { REGULATORY: "Pháp lý", FRAUD: "Gian lận", FRICTION: "Ma sát" };
+// FRICTION ("ma sát"): luật thêm/bớt bước xác thực để cân bằng trải nghiệm khách hàng.
+export const KIND_VI: Record<RuleKind, string> = { REGULATORY: "Pháp lý", FRAUD: "Gian lận", FRICTION: "Trải nghiệm" };
 export const STATUS_VI: Record<RuleStatus, string> = {
   ACTIVE: "Đang chạy",
-  CANDIDATE: "Ứng viên",
-  SHADOW: "Shadow",
+  CANDIDATE: "Nháp, chưa bật",
+  SHADOW: "Đang chạy thử",
   RETIRED: "Đã ngừng",
 };
 export const DECISION_VI: Record<Decision, string> = {

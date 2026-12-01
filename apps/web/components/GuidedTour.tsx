@@ -11,6 +11,12 @@ export interface TourStep {
   advanceOn?: "click";
   /** Gợi ý khi phần tử chưa xuất hiện (ví dụ cần bấm nút ở bước trước). */
   waiting?: string;
+  /**
+   * Chỗ đặt khung hướng dẫn so với phần tử (mặc định "below"). "right": bên phải nếu đủ chỗ — dùng khi phía dưới
+   * phần tử là nút người dùng sắp phải bấm, để khung không che nút đó. Thiếu chỗ thì tự lùi về dưới/trên.
+   * "corner": góc dưới phải màn hình — cho phần tử lớn mà người dùng cần đọc trọn (vd. danh sách bản sửa).
+   */
+  placement?: "below" | "above" | "right" | "corner";
 }
 
 type Rect = { top: number; left: number; width: number; height: number };
@@ -134,14 +140,26 @@ export function GuidedTour({ id, steps, enabled }: { id: string; steps: TourStep
   let style: React.CSSProperties;
   if (!open) {
     style = {};
-  } else if (narrow || !rect) {
-    style = { left: 16, right: 16, bottom: narrow ? 88 : 24, width: "auto" };
+  } else if (narrow) {
+    style = { left: 16, right: 16, bottom: 88, width: "auto" };
+  } else if (!rect || step.placement === "corner") {
+    // Đang chờ phần tử xuất hiện: góc dưới phải, không che nội dung chính.
+    // <dialog> mặc định có left: 0 nên phải đặt "auto" thì right mới có tác dụng.
+    style = { left: "auto", top: "auto", right: 24, bottom: 24, width: PANEL_W };
   } else {
     const h = panelH || 180;
     const below = rect.top + rect.height + GAP;
-    const top = below + h < vh ? below : Math.max(16, rect.top - GAP - h);
-    const left = Math.min(Math.max(16, rect.left), vw - PANEL_W - 16);
-    style = { top, left, width: PANEL_W };
+    const above = rect.top - GAP - h;
+    const rightX = rect.left + rect.width + GAP;
+    const clampTop = (t: number) => Math.min(Math.max(16, t), vh - h - 16);
+    if (step.placement === "right" && rightX + PANEL_W + 16 <= vw) {
+      style = { top: clampTop(rect.top), left: rightX, width: PANEL_W };
+    } else {
+      const preferAbove = step.placement === "above" && above >= 16;
+      const top = preferAbove ? above : below + h < vh ? below : Math.max(16, above);
+      const left = Math.min(Math.max(16, rect.left), vw - PANEL_W - 16);
+      style = { top, left, width: PANEL_W };
+    }
   }
 
   return (

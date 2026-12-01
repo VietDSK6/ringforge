@@ -3,6 +3,7 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { Busy } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
 import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { LnetStackedBar, type LnetRow } from "@/components/LnetStackedBar";
@@ -55,7 +56,7 @@ const SLIDERS: { key: keyof Assumptions; label: string; min: number; max: number
 
 const TOUR: TourStep[] = [
   { target: "variants", text: "Bốn phương án: cửa sổ 15, 30, 60 phút; giữ hay chặn." },
-  { target: "results", text: "Hàng in đậm có tổn thất ròng thấp nhất trong các phương án hợp lệ.", waiting: "Đang backtest…" },
+  { target: "results", text: "Hàng in đậm có tổn thất ròng thấp nhất trong các phương án hợp lệ.", waiting: "Đang tính tổn thất…" },
   { target: "slider", text: "Kéo lên 100%: giữ lại hiệu quả như chặn, thứ hạng đổi." },
   { target: "scenarios", text: "Phân rã kịch bản: flash-sale cho thấy chặn nhầm giao dịch thật." },
   { target: "changeset", text: "Gửi đề xuất để người duyệt ký trước khi bật.", advanceOn: "click" },
@@ -124,7 +125,7 @@ export function CompareView() {
         setSent(payload);
         setError(null);
       } catch (e) {
-        if (!ctrl.signal.aborted) setError(e instanceof ApiError ? e.message : "Backtest thất bại.");
+        if (!ctrl.signal.aborted) setError(e instanceof ApiError ? e.message : "Không tính được tổn thất.");
       } finally {
         if (!ctrl.signal.aborted) setRunning(false);
       }
@@ -174,9 +175,9 @@ export function CompareView() {
       <header>
         <h1 className="page-title">So sánh phương án</h1>
         <p className="page-lede">
-          Luật <span className="font-mono text-foreground">{RULE_ID}</span> giữ hoặc chặn khoản chuyển cá nhân vào tài khoản nhận mới mở đang
-          gom tiền từ nhiều người — kiểu nạn nhân bị lừa chuyển tiền cho tài khoản trung gian (mule). Mỗi phương án được thêm vào bộ luật đang chạy, kiểm chứng bằng Z3
-          rồi backtest trên 6 ngày dữ liệu tổng hợp.
+          Nạn nhân bị lừa thường chuyển tiền vào tài khoản trung gian (mule) mới mở, nhận tiền từ nhiều người. Luật{" "}
+          <span className="font-mono text-foreground">{RULE_ID}</span> giữ hoặc chặn các khoản này; mỗi phương án là một cách viết luật đó.
+          Hệ thống thêm từng phương án vào bộ luật đang chạy, kiểm chứng bằng Z3, rồi tính tổn thất trên 6 ngày dữ liệu tổng hợp.
         </p>
       </header>
 
@@ -185,10 +186,13 @@ export function CompareView() {
           <h2 id={`${uid}-results`} className="section-title">
             Kết quả
           </h2>
-          <p role="status" className="flex items-center gap-2 text-sm text-muted">
-            {running && <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-accent border-t-transparent" />}
-            {running ? "Đang kiểm chứng và backtest…" : data ? `Tính trong ${formatInt(data.ms)} ms · hệ thống tính` : ""}
-          </p>
+          {running ? (
+            <Busy label="Đang kiểm chứng và tính tổn thất từng phương án…" hint="thường 5–20 giây" />
+          ) : (
+            <p role="status" className="text-sm text-muted">
+              {data ? `Tính trong ${formatInt(data.ms)} ms · hệ thống tính` : ""}
+            </p>
+          )}
         </div>
         <div data-tour="variants" className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">Đang so sánh {variants.length} phương án:</span>
@@ -206,7 +210,7 @@ export function CompareView() {
             {error}
           </Callout>
         )}
-        {!data && !error && <PageSkeleton label="Đang kiểm chứng và backtest…" rows={5} />}
+        {!data && !error && <PageSkeleton label="Đang kiểm chứng và tính tổn thất…" rows={5} />}
         {best && (
           <div className="panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 sm:p-5">
             <div className="min-w-0 space-y-1">
@@ -214,7 +218,7 @@ export function CompareView() {
               <p className="text-lg font-semibold">{best.name}</p>
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <strong className="num text-3xl font-bold tracking-tight">{formatVnd(best.result!.l_net)}</strong>
-                <span className="text-sm text-muted">tổn thất ròng trên 6 ngày</span>
+                <span className="text-sm text-muted">tổn thất ròng trên 6 ngày (càng thấp càng tốt)</span>
                 {best.delta && (
                   <span className={`num text-sm font-medium ${best.delta.l_net <= 0 ? "text-pass" : "text-fail"}`}>
                     {best.delta.l_net <= 0 ? "giảm" : "tăng"} {formatVnd(Math.abs(best.delta.l_net))} so với bộ luật hiện hành
@@ -439,8 +443,9 @@ function ResultsTable({ uid, rows }: { uid: string; rows: Row[] }) {
   return (
     <div className="space-y-2">
       <p className="max-w-[80ch] text-[0.8125rem] leading-5 text-muted">
-        Tổn thất ròng (L_net) = lọt gian lận + chi phí duyệt + mất do khách bỏ (đ, làm tròn xuống theo nhóm). Hàng in đậm là phương án tốt
-        nhất. “Đạt có cảnh báo”: đạt mọi quy định bắt buộc; cảnh báo không chặn phê duyệt.
+        <strong className="font-semibold text-foreground">Tổn thất ròng</strong> = tiền gian lận lọt qua + chi phí duyệt giao dịch thật bị
+        chặn + lợi nhuận mất khi khách thật bỏ giao dịch (đ, làm tròn xuống theo nhóm). Càng thấp càng tốt. Hàng in đậm là phương án tốt
+        nhất trong các phương án đạt quy định bắt buộc.
       </p>
       <div tabIndex={0} role="region" aria-labelledby={`${uid}-cmp-cap`} data-tour="results" className="table-wrap">
         <table className="data-table min-w-[860px]">
@@ -450,12 +455,12 @@ function ResultsTable({ uid, rows }: { uid: string; rows: Row[] }) {
           <thead>
             <tr>
               <th scope="col" className="sticky-col min-w-40">Phương án</th>
-              <th scope="col" className="n">Tổn thất ròng (L_net)</th>
+              <th scope="col" className="n">Tổn thất ròng</th>
               <th scope="col" className="n">Lọt gian lận</th>
-              <th scope="col" className="n">Chặn nhầm (giữ / chặn)</th>
+              <th scope="col" className="n">Giao dịch thật bị giữ / chặn nhầm</th>
               <th scope="col" className="n">Chi phí duyệt</th>
               <th scope="col" className="n">Mất do khách bỏ</th>
-              <th scope="col" className="n">Tiền chảy vào tài khoản mule bị giữ/chặn</th>
+              <th scope="col" className="n">Tiền vào tài khoản mule bị giữ/chặn</th>
               <th scope="col">Quy định bắt buộc</th>
             </tr>
           </thead>
@@ -484,7 +489,7 @@ function ResultsTable({ uid, rows }: { uid: string; rows: Row[] }) {
                     {i === 0 ? (
                       <span className="text-xs font-normal text-muted">—</span>
                     ) : row.eligible ? (
-                      <VerdictBadge verdict={(row.verdict as "PASS") ?? "PASS"} />
+                      <VerdictBadge verdict={(row.verdict as "PASS") ?? "PASS"} notes="hide" />
                     ) : (
                       <span className="chip tone-fail font-semibold">
                         Không hợp lệ{exp > 0 ? ` · ${formatInt(exp)} giao dịch phạm tuân thủ` : ""}

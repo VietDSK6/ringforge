@@ -3,8 +3,10 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
-import { Callout } from "@/components/Callout";
 import { AutoPlay } from "@/components/AutoPlay";
+import { Busy, Spinner } from "@/components/Busy";
+import { Callout } from "@/components/Callout";
+import { STRATEGY_VI } from "@/components/CandidateCard";
 import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { RepairPanel } from "@/components/RepairPanel";
 import { RuleSentence } from "@/components/RuleSentence";
@@ -43,17 +45,36 @@ const JSON_TEMPLATE = {
   then: { exempt_auth: true },
 };
 
+// Mỗi bước một câu ≤ 15 từ (docs/07 mục 4). Phần 1: luật khách thân thiết; phần 2: lỗ hổng dữ liệu cũ không có.
 const TOUR: TourStep[] = [
-  { target: "req", text: "Câu Demo 1 đã điền sẵn; bạn có thể sửa câu chữ." },
-  { target: "compile", text: "Bấm Biên dịch: AI chuyển câu thành luật có cấu trúc.", advanceOn: "click" },
+  { target: "req", text: "Câu Demo 1 đã điền sẵn; bạn có thể sửa câu chữ.", placement: "right" },
+  { target: "compile", text: "Bấm Biên dịch: AI chuyển câu thành luật có cấu trúc.", advanceOn: "click", placement: "right" },
   {
     target: "verify",
     text: "Bấm Kiểm chứng: Z3 xét mọi giao dịch có thể có.",
     advanceOn: "click",
     waiting: "Chờ luật biên dịch xong (AI tắt thì dùng mẫu JSON).",
   },
-  { target: "cex", text: "Phản ví dụ: một giao dịch cụ thể lọt qua sinh trắc học.", waiting: "Chờ kết quả kiểm chứng…" },
+  { target: "cex", text: "Một giao dịch cụ thể lọt qua sinh trắc học, trái quy định.", waiting: "Chờ kết quả kiểm chứng…" },
   { target: "repair", text: "Bấm Sửa bằng AI: mọi bản sửa đều được kiểm chứng lại.", advanceOn: "click" },
+  {
+    target: "candidates",
+    text: "Mọi bản sửa đã qua kiểm chứng; bấm Dùng bản này ở một bản.",
+    advanceOn: "click",
+    waiting: "AI đang đề xuất bản sửa (thường 15–40 giây)…",
+    placement: "corner",
+  },
+  {
+    target: "part2",
+    text: "Phần 2: một luật QR nghe rất an toàn. Bấm Thử phần 2.",
+    advanceOn: "click",
+    waiting: "Chờ kết quả kiểm chứng…",
+  },
+  {
+    target: "unseen",
+    text: "Lỗ hổng này không có trong dữ liệu cũ; Z3 vẫn tìm ra.",
+    waiting: "Bấm Biên dịch, rồi Kiểm chứng…",
+  },
 ];
 
 type Phase = "idle" | "compiling" | "compiled" | "verifying" | "done" | "repairing";
@@ -69,6 +90,8 @@ export function StudioView() {
   const search = useSearchParams();
   const router = useRouter();
   const auto = search.get("auto") === "1";
+  // ?rule= : mở một luật có sẵn từ màn Bộ luật để kiểm chứng lại / sửa.
+  const ruleParam = search.get("rule");
   // ?text= : câu luật mang sang từ màn khác (ví dụ luật gợi ý của red team) — vẫn phải biên dịch và kiểm chứng như thường.
   const [text, setText] = useState(() => (search.get("demo") === "1" ? DEMO1 : (search.get("text") ?? "").slice(0, 1000)));
   const [phase, setPhase] = useState<Phase>("idle");
@@ -80,24 +103,54 @@ export function StudioView() {
   const [report, setReport] = useState<VerifyReport | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
   const [pack, setPack] = useState<PolicyPack | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [verified, setVerified] = useState<Record<string, unknown>[]>([]);
   const [repair, setRepair] = useState<RepairResponse | null>(null);
-  const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [used, setUsed] = useState<RepairCandidate | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
   const repairRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     api.pack(sid).then(setPack).catch(() => undefined);
     api.catalog().then(setCatalog).catch(() => undefined);
   }, [sid]);
 
+  useEffect(() => {
+    if (!ruleParam) return;
+    let alive = true;
+    api
+      .rules(sid)
+      .then(({ rules }) => {
+        const r = rules.find((x) => x.id === ruleParam);
+        if (!alive) return;
+        if (!r) {
+          setError(`Không tìm thấy luật ${ruleParam} trong bộ luật của phiên.`);
+          return;
+        }
+        setRule(r);
+        setJsonText(JSON.stringify(withoutRender(r), null, 2));
+        setJsonDirty(false);
+        setOpened(r.id);
+        setPhase("compiled");
+      })
+      .catch((e) => alive && setError(e instanceof ApiError ? e.message : "Không tải được luật."));
+    return () => {
+      alive = false;
+    };
+  }, [sid, ruleParam]);
+
   function startManualJson(message: string | null) {
     setBanner(message);
     setManual(true);
     setRule(null);
     setCompiled(null);
+    setOpened(null);
     setJsonText(JSON.stringify(JSON_TEMPLATE, null, 2));
     setJsonDirty(true);
     setPhase("compiled");
@@ -105,14 +158,21 @@ export function StudioView() {
 
   async function onCompile(e: FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      setInputError("Nhập yêu cầu luật, hoặc bấm chọn một câu mẫu bên dưới.");
+      inputRef.current?.focus();
+      return;
+    }
+    setInputError(null);
     setPhase("compiling");
     setError(null);
     setBanner(null);
     setReport(null);
     setRepair(null);
+    setUsed(null);
     setSavedNote(null);
     setManual(false);
+    setOpened(null);
     try {
       const res = await api.compile(sid, text);
       setCompiled(res);
@@ -139,7 +199,12 @@ export function StudioView() {
       setReport(rep);
       setVerified(bodies);
       setPhase("done");
-      requestAnimationFrame(() => reportRef.current?.focus());
+      // Đưa người dùng tới kết luận: cuộn tới đầu báo cáo rồi chuyển focus (không để focus tự cuộn tới giữa chừng).
+      requestAnimationFrame(() => {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        reportRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+        reportRef.current?.focus({ preventScroll: true });
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Kiểm chứng thất bại.");
       setPhase("compiled");
@@ -155,6 +220,7 @@ export function StudioView() {
       return;
     }
     setRepair(null);
+    setUsed(null);
     await verifyRules([body]);
   }
 
@@ -178,51 +244,77 @@ export function StudioView() {
     setManual(false);
     setJsonText(JSON.stringify(withoutRender(first), null, 2));
     setJsonDirty(false);
+    setUsed(c);
     await verifyRules(c.rules.map((r) => withoutRender(r) as unknown as Record<string, unknown>));
-    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }
 
   async function onSave() {
     try {
       const results = await Promise.all(verified.map((r) => api.saveRule(sid, r)));
       const ids = results.filter((r) => r.saved && r.rule).map((r) => `${r.rule!.id} v${r.rule!.version}`);
-      setSavedNote(ids.length ? `Đã lưu ${ids.join(", ")} vào bộ luật của sandbox (trạng thái ứng viên).` : "Không lưu được luật.");
+      setSavedNote(
+        ids.length
+          ? { ok: true, text: `Đã lưu ${ids.join(", ")} vào Bộ luật dưới dạng nháp (chưa bật). Muốn bật luật: bấm Gửi duyệt.` }
+          : { ok: false, text: "Không lưu được luật." },
+      );
     } catch (err) {
-      setSavedNote(err instanceof ApiError ? err.message : "Không lưu được luật.");
+      setSavedNote({ ok: false, text: err instanceof ApiError ? err.message : "Không lưu được luật." });
     }
   }
 
   async function onChangeSet() {
+    setSending(true);
     try {
       const cs = await api.createChangeSet(
         sid,
         verified.map((r) => ({ rule: r })),
-        `Tạo từ Rule Studio${text ? `: “${text.slice(0, 200)}”` : ""}`,
+        text ? `Tạo từ màn Viết & kiểm luật: “${text.slice(0, 200)}”` : "Tạo từ màn Viết & kiểm luật",
       );
       router.push(`/s/${sid}/review?cs=${cs.id}`);
     } catch (err) {
-      setSavedNote(err instanceof ApiError ? err.message : "Không tạo được đề xuất thay đổi.");
+      setSavedNote({ ok: false, text: err instanceof ApiError ? err.message : "Không tạo được đề xuất thay đổi." });
+      setSending(false);
     }
   }
 
+  function tryPart2() {
+    setText(DEMO1_PART2);
+    setInputError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-tour="compile"]')?.focus({ preventScroll: true }));
+  }
+
   const nInv = pack?.invariants.length ?? 3;
-  const progress =
-    phase === "compiling"
-      ? "AI đang biên dịch…"
-      : phase === "verifying"
-        ? `Đang kiểm chứng ${nInv} quy định bắt buộc bằng Z3…`
-        : phase === "repairing"
-          ? "Đang đề xuất bản sửa, kiểm chứng lại và backtest từng bản…"
-          : "";
   const busy = phase === "verifying" || phase === "compiling" || phase === "repairing";
   const canVerify = (rule !== null || manual) && !busy;
   const draftId = verified[0]?.id;
   const blamed = report?.checks.some((c) => c.code === "VC-04" && c.blamed_rules?.includes(String(draftId))) ?? false;
   const passed = report !== null && (report.verdict === "PASS" || report.verdict === "PASS_WITH_WARNINGS");
 
-  const done = [text.trim() !== "", rule !== null || manual, report !== null, repair !== null];
+  const done = [text.trim() !== "" || opened !== null, rule !== null || manual, report !== null, repair !== null || passed];
   const running = phase === "compiling" ? 1 : phase === "verifying" ? 2 : phase === "repairing" ? 3 : -1;
   const current = running >= 0 ? running : done.indexOf(false);
+
+  const notice = used ? (
+    <Callout tone={passed ? "pass" : "warn"} role="status" title={`Đang dùng bản sửa #${used.rank} · ${STRATEGY_VI[used.strategy]}`}>
+      <p>
+        Luật đã được thay bằng bản sửa và kiểm chứng lại toàn bộ bộ luật.{" "}
+        {passed ? "Bước tiếp: bấm Gửi duyệt để người duyệt xem và bật luật." : "Bản này vẫn chưa đạt; thử bản sửa khác bên dưới."}
+      </p>
+      {passed && text !== DEMO1_PART2 && (
+        <p>
+          Trong Demo 1 còn phần 2: một luật nghe rất an toàn nhưng có lỗ hổng mà dữ liệu cũ không có.{" "}
+          <button type="button" data-tour="part2" onClick={tryPart2} className="link font-medium">
+            Thử phần 2
+          </button>
+        </p>
+      )}
+    </Callout>
+  ) : opened ? (
+    <Callout tone="info" role="status" title={`Kiểm chứng lại luật ${opened} từ Bộ luật`}>
+      <p>Kết quả xét cả bộ luật đang chạy, với luật {opened} theo nội dung ở trên.</p>
+    </Callout>
+  ) : null;
 
   return (
     <div className="space-y-6">
@@ -230,10 +322,12 @@ export function StudioView() {
       <AutoPlay enabled={auto} sid={sid} texts={AUTO_TEXTS} setText={setText} report={report} />
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
-          <h1 className="page-title">Rule Studio</h1>
-          <p className="page-lede">Viết luật bằng tiếng Việt → AI biên dịch → Z3 kiểm chứng với Policy Pack.</p>
+          <h1 className="page-title">Viết & kiểm luật</h1>
+          <p className="page-lede">
+            Viết luật bằng tiếng Việt → AI chuyển thành luật có cấu trúc → Z3 (bộ chứng minh toán học) kiểm luật với các quy định bắt buộc.
+          </p>
         </div>
-        <Stepper steps={["Viết yêu cầu", "Biên dịch", "Kiểm chứng", "Sửa / duyệt"]} done={done} current={current} running={running >= 0} />
+        <Stepper steps={["Viết yêu cầu", "Biên dịch", "Kiểm chứng", "Sửa & gửi duyệt"]} done={done} current={current} running={running >= 0} />
       </header>
 
       {banner && (
@@ -245,49 +339,58 @@ export function StudioView() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {/* Cột trái: yêu cầu tiếng Việt */}
         <section aria-labelledby="req-title" className="panel">
-          <form onSubmit={onCompile} className="space-y-3 p-4 sm:p-5">
+          <form onSubmit={onCompile} noValidate className="space-y-3 p-4 sm:p-5">
             <label id="req-title" htmlFor="requirement" className="section-title block">
               Yêu cầu luật (tiếng Việt)
             </label>
             <textarea
+              ref={inputRef}
               id="requirement"
               data-tour="req"
               name="requirement"
               rows={5}
               maxLength={1000}
-              required
               value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={DEMO1}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (e.target.value.trim()) setInputError(null);
+              }}
+              placeholder="Mô tả điều kiện (số tiền, kênh, giờ, tài khoản…) và hành động (giữ lại, chặn, yêu cầu xác thực…). Hoặc chọn một câu mẫu bên dưới."
               aria-describedby="req-help"
+              aria-invalid={inputError ? true : undefined}
+              aria-errormessage={inputError ? "req-error" : undefined}
               className="field resize-y leading-7"
             />
+            {inputError && (
+              <p id="req-error" role="alert" className="text-sm font-medium text-fail">
+                {inputError}
+              </p>
+            )}
             <p id="req-help" className="text-[0.8125rem] text-muted">
-              Tối đa 1.000 ký tự. AI chỉ đề xuất luật; kết luận đạt/không đạt do bộ kiểm chứng tính.
+              Tối đa 1.000 ký tự. AI chỉ đề xuất luật; kết luận đạt hay không do Z3 tính.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="submit"
-                data-tour="compile"
-                disabled={phase === "compiling" || phase === "verifying"}
-                className="btn btn-primary"
-              >
-                Biên dịch
+              <button type="submit" data-tour="compile" disabled={busy} className="btn btn-primary">
+                {phase === "compiling" && <Spinner />}
+                {phase === "compiling" ? "Đang biên dịch…" : "Biên dịch"}
               </button>
-              <button type="button" onClick={() => startManualJson(null)} className="btn btn-ghost btn-sm">
+              <button type="button" onClick={() => startManualJson(null)} disabled={busy} className="btn btn-ghost btn-sm">
                 Hoặc viết luật bằng JSON
               </button>
             </div>
           </form>
 
           <div className="border-t border-line p-4 sm:p-5">
-            <p className="label mb-2">Thử câu khác</p>
+            <p className="label mb-2">Câu mẫu (bấm để điền)</p>
             <ul className="-mx-2 space-y-0.5">
               {[DEMO1, DEMO1_PART2, ...SUGGESTIONS].map((s) => (
                 <li key={s}>
                   <button
                     type="button"
-                    onClick={() => setText(s)}
+                    onClick={() => {
+                      setText(s);
+                      setInputError(null);
+                    }}
                     aria-pressed={text === s}
                     className={`block w-full rounded-md px-2 py-2 text-left text-sm leading-6 ${
                       text === s ? "bg-sunken font-medium text-foreground" : "text-muted hover:bg-sunken hover:text-foreground"
@@ -307,25 +410,25 @@ export function StudioView() {
           <h2 id="rule-title" className="sr-only">
             Luật sau biên dịch
           </h2>
-          <p role="status" aria-live="polite" className={`flex min-h-6 items-center gap-2 text-sm font-medium text-accent ${progress ? "" : "sr-only"}`}>
-            {progress && <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-accent border-t-transparent" />}
-            {progress}
-          </p>
+          {phase === "compiling" && <Busy label="AI đang biên dịch câu thành luật…" hint="thường 5–20 giây" />}
           {error && (
             <Callout tone="fail" role="alert">
               {error}
             </Callout>
           )}
-          {phase === "idle" && !error && (
+          {phase === "idle" && !error && !ruleParam && (
             <div className="empty p-5">
-              <p className="max-w-md">Luật sau khi biên dịch sẽ hiện ở đây, kèm các giả định để bạn xác nhận trước khi kiểm chứng.</p>
+              <p className="max-w-md">
+                Luật sau khi biên dịch sẽ hiện ở đây, kèm cách AI hiểu câu của bạn để bạn kiểm tra trước khi kiểm chứng.
+              </p>
             </div>
           )}
           {compiled && compiled.status !== "OK" && <CompileNotice result={compiled} />}
           {(rule || manual) && (
             <RuleCard
+              key={`${rule?.id}-${rule?.version}-${manual}-${used?.rank ?? ""}`}
               rule={rule}
-              compiled={compiled}
+              compiled={used || opened ? null : compiled}
               manual={manual}
               jsonText={jsonText}
               jsonDirty={jsonDirty}
@@ -335,10 +438,28 @@ export function StudioView() {
               }}
             />
           )}
-          {canVerify && (
-            <button type="button" onClick={onVerify} data-tour="verify" className="btn btn-primary min-h-14 w-full text-lg font-semibold">
-              Kiểm chứng
-            </button>
+          {(rule || manual) && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onVerify}
+                data-tour="verify"
+                disabled={!canVerify}
+                className="btn btn-primary min-h-14 w-full text-lg font-semibold"
+              >
+                {phase === "verifying" && <Spinner />}
+                {phase === "verifying" ? "Đang kiểm chứng…" : report ? "Kiểm chứng lại" : "Kiểm chứng"}
+              </button>
+              {phase === "verifying" ? (
+                <Busy label={`Z3 đang kiểm luật với ${nInv} quy định bắt buộc…`} hint="thường dưới 5 giây" />
+              ) : (
+                !report && (
+                  <p className="text-[0.8125rem] text-muted">
+                    Z3 xét mọi giao dịch có thể có, không chỉ dữ liệu cũ; có lỗ hổng thì chỉ ra một giao dịch cụ thể.
+                  </p>
+                )
+              )}
+            </div>
           )}
         </section>
       </div>
@@ -350,27 +471,21 @@ export function StudioView() {
             focusRuleIds={verified.map((r) => String(r.id))}
             pack={pack}
             catalog={catalog}
+            notice={notice}
+            onTryUnseen={text !== DEMO1_PART2 ? tryPart2 : undefined}
             actions={
-              <div className="flex flex-wrap items-center gap-3">
-                {blamed && (
-                  <button type="button" onClick={onRepair} data-tour="repair" disabled={busy} className="btn btn-primary btn-lg">
-                    Sửa bằng AI
-                  </button>
-                )}
-                {passed && verified.length > 0 && (
-                  <button type="button" onClick={onSave} className="btn btn-secondary btn-lg">
-                    Lưu vào bộ luật (ứng viên)
-                  </button>
-                )}
-                {verified.length > 0 && (
-                  <button type="button" onClick={onChangeSet} disabled={busy} className="btn btn-secondary btn-lg">
-                    Gửi đề xuất để duyệt
-                  </button>
-                )}
-                <p role="status" className="text-sm text-pass">
-                  {savedNote}
-                </p>
-              </div>
+              <ReportActions
+                blamed={blamed}
+                passed={passed}
+                phase={phase}
+                sending={sending}
+                hasRepair={repair !== null}
+                unchanged={opened !== null && !jsonDirty && !used}
+                onRepair={onRepair}
+                onSave={onSave}
+                onChangeSet={onChangeSet}
+                savedNote={savedNote}
+              />
             }
           />
         </div>
@@ -378,8 +493,88 @@ export function StudioView() {
 
       {repair && (
         <div ref={repairRef} className="scroll-mt-16">
-          <RepairPanel data={repair} onUse={onUse} busy={busy} />
+          <RepairPanel data={repair} onUse={onUse} busy={busy} usedRank={used ? `${used.source}-${used.rank}` : null} />
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Hành động sau kiểm chứng: một nút chính theo tình huống, nút phụ nhỏ hơn và có giải thích. */
+function ReportActions({
+  blamed,
+  passed,
+  phase,
+  sending,
+  hasRepair,
+  unchanged,
+  onRepair,
+  onSave,
+  onChangeSet,
+  savedNote,
+}: {
+  blamed: boolean;
+  passed: boolean;
+  phase: Phase;
+  sending: boolean;
+  hasRepair: boolean;
+  /** Luật mở từ Bộ luật mà chưa sửa gì: không có gì để gửi duyệt. */
+  unchanged: boolean;
+  onRepair: () => void;
+  onSave: () => void;
+  onChangeSet: () => void;
+  savedNote: { ok: boolean; text: string } | null;
+}) {
+  const busy = phase === "repairing" || phase === "verifying" || phase === "compiling";
+  return (
+    <div className="space-y-3">
+      {passed && unchanged ? (
+        <p className="text-sm text-muted">
+          Luật đang chạy đúng như trong Bộ luật. Muốn thay đổi: sửa ở tab JSON phía trên, bấm Kiểm chứng lại rồi gửi duyệt.
+        </p>
+      ) : passed ? (
+        <>
+          <p className="text-sm font-semibold">Bước tiếp theo</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onChangeSet} disabled={busy || sending} className="btn btn-primary btn-lg">
+              {sending && <Spinner />}
+              Gửi duyệt
+            </button>
+            <button type="button" onClick={onSave} disabled={busy} className="btn btn-ghost">
+              Chỉ lưu nháp vào Bộ luật
+            </button>
+          </div>
+          <p className="max-w-[72ch] text-[0.8125rem] leading-5 text-muted">
+            Gửi duyệt: người duyệt xem kết quả kiểm chứng, tổn thất trên dữ liệu rồi bấm phê duyệt để bật luật. Lưu nháp: luật nằm trong
+            Bộ luật nhưng chưa chạy.
+          </p>
+        </>
+      ) : (
+        <>
+          {blamed && <p className="text-sm font-semibold">Bước tiếp theo: sửa luật cho đạt quy định</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            {blamed && (
+              <button type="button" onClick={onRepair} data-tour="repair" disabled={busy} className="btn btn-primary btn-lg">
+                {phase === "repairing" && <Spinner />}
+                {phase === "repairing" ? "Đang sửa…" : hasRepair ? "Đề xuất lại bản sửa" : "Sửa bằng AI"}
+              </button>
+            )}
+            <button type="button" onClick={onChangeSet} disabled={busy || sending} className="btn btn-ghost">
+              Vẫn gửi duyệt (sẽ không phê duyệt được)
+            </button>
+          </div>
+          {phase === "repairing" && (
+            <Busy
+              label="AI đang đề xuất bản sửa; hệ thống kiểm chứng lại và tính tổn thất từng bản…"
+              hint="thường 15–40 giây"
+            />
+          )}
+        </>
+      )}
+      {savedNote && (
+        <p role="status" className={`text-sm ${savedNote.ok ? "text-pass" : "text-fail"}`}>
+          {savedNote.text}
+        </p>
       )}
     </div>
   );
@@ -427,6 +622,7 @@ function CompileNotice({ result }: { result: CompileResult }) {
             <li key={q}>{q}</li>
           ))}
         </ul>
+        <p>Viết lại câu cho rõ rồi bấm Biên dịch lần nữa.</p>
       </Callout>
     );
   }
@@ -530,7 +726,8 @@ function RuleCard({
           )}
           {compiled && compiled.assumptions.length > 0 && (
             <div className="border-t border-line pt-4">
-              <p className="label mb-2">Giả định (hãy xác nhận)</p>
+              <p className="label">AI đã hiểu câu của bạn như sau</p>
+              <p className="mb-2 text-[0.8125rem] text-muted">Hiểu sai thì sửa câu bên trái rồi biên dịch lại, hoặc sửa ở tab JSON.</p>
               <ul className="flex flex-wrap gap-2">
                 {compiled.assumptions.map((a) => (
                   <li key={a.phrase} className="rounded-md border border-warn-line bg-warn-soft px-2.5 py-1 text-[0.8125rem] leading-5">

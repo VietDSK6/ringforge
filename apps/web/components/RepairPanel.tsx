@@ -13,28 +13,34 @@ export function RepairPanel({
   data,
   onUse,
   busy,
+  usedRank = null,
 }: {
   data: RepairResponse;
   onUse: (c: RepairCandidate) => void;
   busy: boolean;
+  /** `${source}-${rank}` của bản đang dùng. */
+  usedRank?: string | null;
 }) {
   if (data.needed === false) {
     return <Callout tone="info">{data.message_vi}</Callout>;
   }
   return (
-    <section aria-labelledby="repair-title" className="space-y-4">
+    <section aria-labelledby="repair-title" data-tour="candidates" className="space-y-4">
       <div>
         <h2 id="repair-title" className="section-title">
           Bản sửa đề xuất
         </h2>
-        <p className="section-lede">Mọi bản đều đã được kiểm chứng lại và backtest trước khi hiện ở đây.</p>
+        <p className="section-lede">
+          Xếp theo mức giữ ý định ban đầu và tổn thất. Mọi bản đều đã được kiểm chứng lại và chạy trên dữ liệu trước khi hiện ở đây; chọn
+          một bản để dùng.
+        </p>
       </div>
       {LLM_NOTE[data.llm] && <Callout tone="warn">{LLM_NOTE[data.llm]}</Callout>}
       {data.candidates.length === 0 && (
         <div className="empty p-5">Chưa có bản sửa nào qua kiểm chứng. Hãy thử viết lại luật.</div>
       )}
       {data.candidates.map((c) => (
-        <CandidateCard key={`${c.source}-${c.rank}`} c={c} onUse={onUse} busy={busy} />
+        <CandidateCard key={`${c.source}-${c.rank}`} c={c} onUse={onUse} busy={busy} used={usedRank === `${c.source}-${c.rank}`} />
       ))}
       {data.rejected.length > 0 && (
         <details className="group text-sm text-muted">

@@ -7,41 +7,32 @@ import { VerdictBadge } from "@/components/VerdictBadge";
 import { AUTH_VI, DECISION_VI, formatInt, formatVnd } from "@/lib/format";
 import type { Catalog, Check, PolicyPack, VerifyReport } from "@/lib/types";
 
-function title(c: Check): string {
-  const unknown = c.status === "UNKNOWN" ? " — không kết luận được trong thời hạn (không coi là đạt)" : "";
+/** Tiêu đề lỗi/lưu ý bằng lời thường; mã kỹ thuật (INV-…, VC-…) chỉ hiện nhỏ bên cạnh. */
+export function checkTitle(c: Check): string {
+  const unknown = c.status === "UNKNOWN" ? " — Z3 không kết luận được trong thời hạn (không coi là đạt)" : "";
   switch (c.code) {
     case "VC-04":
-      return `Vi phạm quy định ${c.invariant}${unknown}`;
+      return `Vi phạm quy định bắt buộc${unknown}`;
     case "VC-03":
-      return `Luật chết (không bao giờ khớp giao dịch nào) — ${c.rule_id}${unknown}`;
+      return `Luật ${c.rule_id} không bao giờ khớp giao dịch nào${unknown}`;
     case "VC-05":
-      return `Luật thừa — ${c.redundant} (bị ${c.covered_by} bao trùm)`;
+      return `Luật ${c.redundant} trùng lặp: ${c.covered_by} đã xử lý mọi giao dịch nó khớp`;
     case "VC-06":
-      return `Xung đột miễn trừ — ${c.rule_id} vô hiệu ${c.conflicts_with} ở vùng chồng lấn`;
+      return `Luật ${c.rule_id} làm ${c.conflicts_with} mất tác dụng ở một số giao dịch`;
     case "VC-01":
-      return "Luật sai cú pháp/kiểu (VC-01)";
+      return "Luật sai cú pháp hoặc sai kiểu dữ liệu";
     default:
       return c.code;
   }
 }
 
-/** Mã các luật mà một lỗi/cảnh báo nhắc tới. */
-function rulesOf(c: Check): string[] {
+/** Mã các luật mà một lỗi/lưu ý nhắc tới. */
+export function rulesOf(c: Check): string[] {
   return [...(c.blamed_rules ?? []), c.rule_id, c.redundant, c.covered_by, c.conflicts_with].filter((x): x is string => !!x);
 }
 
 /** Câu tóm tắt bằng lời thường, ghép hoàn toàn từ số liệu hệ thống tính (không dùng AI). */
-function Summary({
-  report,
-  errors,
-  otherWarnings,
-  pack,
-}: {
-  report: VerifyReport;
-  errors: Check[];
-  otherWarnings: number;
-  pack: PolicyPack | null;
-}) {
+function Summary({ report, errors, ownWarnings, pack }: { report: VerifyReport; errors: Check[]; ownWarnings: number; pack: PolicyPack | null }) {
   const nInv = report.checked.invariants.length;
   if (report.verdict === "UNKNOWN") {
     return <p className="text-[0.9375rem] leading-7">Z3 chưa kết luận được trong thời hạn, nên bộ luật chưa được coi là đạt.</p>;
@@ -49,8 +40,8 @@ function Summary({
   if (errors.length === 0) {
     return (
       <p className="text-[0.9375rem] leading-7">
-        Với mọi giao dịch có thể có, bộ luật đáp ứng cả {nInv} quy định bắt buộc của Policy Pack.
-        {otherWarnings > 0 && ` ${otherWarnings} cảnh báo còn lại thuộc bộ luật đang chạy, không do luật này gây ra và không chặn phê duyệt.`}
+        Với <strong>mọi giao dịch có thể có</strong>, bộ luật đáp ứng cả {nInv} quy định bắt buộc.
+        {ownWarnings > 0 && ` Có ${ownWarnings} lưu ý về luật này bên dưới; lưu ý không chặn phê duyệt.`}
       </p>
     );
   }
@@ -93,7 +84,7 @@ function Summary({
           </p>
         ) : (
           <p>
-            Trong {g.days.length} ngày dữ liệu chưa có giao dịch nào như vậy: backtest sẽ không thấy lỗi này, chỉ kiểm chứng hình thức bắt
+            Trong {g.days.length} ngày dữ liệu chưa có giao dịch nào như vậy: chạy thử trên dữ liệu cũ sẽ không thấy lỗi này, chỉ Z3 bắt
             được.
           </p>
         ))}
@@ -102,21 +93,27 @@ function Summary({
 }
 
 /**
- * Báo cáo kiểm chứng (docs/07 mục 3.4): kết luận + câu tóm tắt, thẻ lỗi có phản ví dụ + grounding + luật gây lỗi.
- * focusRuleIds: luật đang được kiểm (vd. luật vừa viết) — cảnh báo không nhắc tới luật nào trong số này được gom vào mục thu gọn.
+ * Báo cáo kiểm chứng (docs/07 mục 3.4): kết luận + câu tóm tắt + hành động, rồi từng lỗi/lưu ý (chỉ cái đầu mở sẵn).
+ * focusRuleIds: luật đang được kiểm (vd. luật vừa viết) — lưu ý không nhắc tới luật nào trong số này được gom vào mục thu gọn.
  */
 export function VerifyReportView({
   report,
   pack,
   catalog,
   actions,
+  notice,
   focusRuleIds,
+  onTryUnseen,
 }: {
   report: VerifyReport;
   pack: PolicyPack | null;
   catalog: Catalog | null;
   actions?: ReactNode;
+  /** Thông báo đặt trên cùng báo cáo (vd. "Đang dùng bản sửa #1"). */
+  notice?: ReactNode;
   focusRuleIds?: string[];
+  /** Khi dữ liệu cũ cũng thấy mọi lỗ hổng: mời thử câu có lỗ hổng mà dữ liệu cũ không có. */
+  onTryUnseen?: () => void;
 }) {
   const source = (id?: string) => pack?.invariants.find((i) => i.id === id)?.source;
   const errors = report.checks.filter((c) => c.severity === "ERROR");
@@ -124,9 +121,11 @@ export function VerifyReportView({
   const related = (c: Check) => !focusRuleIds?.length || rulesOf(c).some((id) => focusRuleIds.includes(id));
   const ownWarnings = warnings.filter(related);
   const otherWarnings = warnings.filter((c) => !related(c));
+  const cards = [...errors, ...ownWarnings];
 
   return (
     <section aria-labelledby="report-title" className="space-y-4">
+      {notice}
       <div className="panel space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="space-y-2">
@@ -134,39 +133,44 @@ export function VerifyReportView({
               Kết quả kiểm chứng
             </h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <VerdictBadge verdict={report.verdict} large />
-              <span className="num text-sm text-muted">
-                {errors.length} lỗi, {ownWarnings.length} cảnh báo
-              </span>
+              <VerdictBadge verdict={report.verdict} notes={ownWarnings.length} large />
+              {errors.length > 0 && <span className="num text-sm text-muted">{errors.length} lỗi cần sửa</span>}
             </div>
           </div>
           <dl className="num flex gap-5 text-sm">
             <div>
-              <dt className="label">Quy định</dt>
+              <dt className="label">Quy định bắt buộc</dt>
               <dd className="font-semibold">{report.checked.invariants.length}</dd>
             </div>
             <div>
-              <dt className="label">Luật</dt>
+              <dt className="label">Luật đã xét</dt>
               <dd className="font-semibold">{report.checked.rules.length}</dd>
             </div>
             <div>
-              <dt className="label">Z3</dt>
+              <dt className="label">Thời gian Z3</dt>
               <dd className="font-semibold">{report.ms} ms</dd>
             </div>
           </dl>
         </div>
 
         <div className="max-w-[72ch]">
-          <Summary report={report} errors={errors} otherWarnings={otherWarnings.length} pack={pack} />
+          <Summary report={report} errors={errors} ownWarnings={ownWarnings.length} pack={pack} />
         </div>
 
-        <DataVsProof errors={errors} />
+        <DataVsProof errors={errors} onTryUnseen={onTryUnseen} />
 
         {actions && <div className="border-t border-line pt-4">{actions}</div>}
       </div>
 
-      {[...errors, ...ownWarnings].map((c, i) => (
-        <CheckCard key={i} c={c} catalog={catalog} requirement={pack?.invariants_vi?.[c.invariant ?? ""]} source={source(c.invariant)} />
+      {cards.map((c, i) => (
+        <CheckCard
+          key={i}
+          c={c}
+          open={i === 0}
+          catalog={catalog}
+          requirement={pack?.invariants_vi?.[c.invariant ?? ""]}
+          source={source(c.invariant)}
+        />
       ))}
 
       {otherWarnings.length > 0 && (
@@ -174,14 +178,14 @@ export function VerifyReportView({
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 sm:px-5 [&::-webkit-details-marker]:hidden">
             <Icon name="chevron" className="size-3.5 text-muted transition-transform group-open:rotate-90" />
             <span>
-              {otherWarnings.length} cảnh báo khác của bộ luật đang chạy{" "}
+              {otherWarnings.length} lưu ý sẵn có của bộ luật đang chạy{" "}
               <span className="text-muted">— không liên quan luật đang kiểm, không chặn phê duyệt</span>
             </span>
           </summary>
           <ul className="space-y-2 border-t border-line px-4 py-3 sm:px-5">
             {otherWarnings.map((c, i) => (
               <li key={i} className="leading-6">
-                <span className="font-medium text-warn">{title(c)}.</span> {c.message_vi}
+                <span className="font-medium">{checkTitle(c)}.</span> <span className="text-muted">{c.message_vi}</span>
               </li>
             ))}
           </ul>
@@ -195,7 +199,7 @@ export function VerifyReportView({
  * Đặt cạnh nhau: chạy thử trên dữ liệu cũ thấy được lỗ hổng nào (có giao dịch thật rơi vào vùng vi phạm)
  * và kiểm chứng hình thức thấy được lỗ hổng nào (luôn kèm một giao dịch cụ thể). Số liệu đều do hệ thống tính.
  */
-function DataVsProof({ errors }: { errors: Check[] }) {
+function DataVsProof({ errors, onTryUnseen }: { errors: Check[]; onTryUnseen?: () => void }) {
   const holes = errors.filter((c) => c.code === "VC-04" && c.grounding);
   if (holes.length === 0) return null;
   const days = holes[0].grounding!.days.length;
@@ -203,10 +207,10 @@ function DataVsProof({ errors }: { errors: Check[] }) {
   const missed = holes.length - seen.length;
   return (
     <div data-tour="datavsz3" className="space-y-3 border-t border-line pt-4">
-      <p className="text-sm font-semibold">So với cách test thông thường</p>
+      <p className="text-sm font-semibold">Chạy thử trên dữ liệu cũ so với Z3</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={`rounded-md border p-3.5 ${missed > 0 ? "border-warn-line bg-warn-soft" : "border-line bg-sunken"}`}>
-          <p className="text-[0.8125rem] text-muted">Chạy thử trên {days} ngày dữ liệu cũ</p>
+          <p className="text-[0.8125rem] text-muted">Chạy thử trên {days} ngày dữ liệu cũ (cách thường làm)</p>
           <p className="num mt-0.5 text-2xl font-bold tracking-tight">
             Thấy {seen.length}/{holes.length} lỗ hổng
           </p>
@@ -224,7 +228,7 @@ function DataVsProof({ errors }: { errors: Check[] }) {
           </ul>
         </div>
         <div className="rounded-md border border-line bg-sunken p-3.5">
-          <p className="text-[0.8125rem] text-muted">Kiểm chứng Z3, xét mọi giao dịch có thể có</p>
+          <p className="text-[0.8125rem] text-muted">Z3 xét mọi giao dịch có thể có</p>
           <p className="num mt-0.5 text-2xl font-bold tracking-tight">
             Thấy {holes.length}/{holes.length} lỗ hổng
           </p>
@@ -238,30 +242,66 @@ function DataVsProof({ errors }: { errors: Check[] }) {
           </ul>
         </div>
       </div>
-      {missed > 0 && (
-        <p className="max-w-[72ch] text-[0.9375rem] leading-7">
-          <strong>
-            {missed} lỗ hổng chưa từng xảy ra trong dữ liệu cũ, nên chạy thử trên dữ liệu không báo.
-          </strong>{" "}
-          Kẻ gian vẫn có thể tạo ra đúng giao dịch đó; chỉ kiểm chứng hình thức bắt được trước khi bật luật.
+      {missed > 0 ? (
+        <p data-tour="unseen" className="max-w-[72ch] text-[0.9375rem] leading-7">
+          <strong>{missed} lỗ hổng chưa từng xảy ra trong dữ liệu cũ, nên chạy thử trên dữ liệu không báo.</strong> Kẻ gian vẫn có thể tạo
+          ra đúng giao dịch đó; chỉ Z3 bắt được trước khi bật luật.
         </p>
+      ) : (
+        onTryUnseen && (
+          <p className="max-w-[72ch] text-sm leading-6 text-muted">
+            Lần này dữ liệu cũ cũng có giao dịch rơi vào lỗ hổng, nên chạy thử thường cũng thấy.{" "}
+            <button type="button" data-tour="part2" onClick={onTryUnseen} className="link font-medium">
+              Thử Demo 1 phần 2
+            </button>{" "}
+            để xem lỗ hổng mà dữ liệu cũ không có.
+          </p>
+        )
       )}
     </div>
   );
 }
 
-function CheckCard({ c, catalog, requirement, source }: { c: Check; catalog: Catalog | null; requirement?: string; source?: string }) {
+function CheckCard({
+  c,
+  open,
+  catalog,
+  requirement,
+  source,
+}: {
+  c: Check;
+  open: boolean;
+  catalog: Catalog | null;
+  requirement?: string;
+  source?: string;
+}) {
   const err = c.severity === "ERROR";
+  const showMessage = !(c.code === "VC-04" && requirement);
   return (
-    <article className={`panel overflow-hidden ${err ? "border-fail-line" : "border-warn-line"}`}>
-      <header className={`space-y-0.5 border-b px-4 py-3 sm:px-5 ${err ? "border-fail-line bg-fail-soft" : "border-warn-line bg-warn-soft"}`}>
-        <h3 className={`font-semibold leading-6 ${err ? "text-fail" : "text-warn"}`}>{title(c)}</h3>
-        {c.code === "VC-04" && requirement && <p className="max-w-[80ch] text-sm leading-6">Quy định: {requirement}</p>}
-        {c.code === "VC-04" && source && <p className="text-[0.8125rem] text-muted">Nguồn: {source} (giả lập)</p>}
-      </header>
-      <div className="space-y-4 p-4 sm:p-5">
-        <p className="max-w-[75ch] text-sm leading-6">{c.message_vi}</p>
-        {c.path && <p className="font-mono text-xs text-muted">{c.path}</p>}
+    <details open={open} className={`group panel overflow-hidden ${err ? "border-fail-line" : "border-warn-line"}`}>
+      <summary
+        className={`flex cursor-pointer list-none items-start gap-2.5 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden ${
+          err ? "bg-fail-soft" : "bg-warn-soft"
+        }`}
+      >
+        <Icon
+          name="chevron"
+          className={`mt-1 size-3.5 transition-transform group-open:rotate-90 ${err ? "text-fail" : "text-warn"}`}
+        />
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className={`font-semibold leading-6 ${err ? "text-fail" : "text-warn"}`}>
+              {err ? "" : "Lưu ý: "}
+              {checkTitle(c)}
+            </span>
+            {c.code === "VC-04" && c.invariant && <span className="font-mono text-xs text-muted">{c.invariant}</span>}
+          </span>
+          {c.code === "VC-04" && requirement && <span className="block max-w-[80ch] text-sm leading-6">{requirement}</span>}
+          {c.code === "VC-04" && source && <span className="block text-[0.8125rem] text-muted">Nguồn: {source} (giả lập)</span>}
+        </span>
+      </summary>
+      <div className={`space-y-4 border-t p-4 sm:p-5 ${err ? "border-fail-line" : "border-warn-line"}`}>
+        {showMessage && <p className="max-w-[75ch] text-sm leading-6">{c.message_vi}</p>}
         {c.conflicting_conditions_vi && (
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {c.conflicting_conditions_vi.map((t) => (
@@ -270,9 +310,11 @@ function CheckCard({ c, catalog, requirement, source }: { c: Check; catalog: Cat
           </ul>
         )}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-          <div data-tour="cex" className="empty:hidden">
-            <CounterexampleCard check={c} catalog={catalog} />
-          </div>
+          {c.counterexample && (
+            <div data-tour={open ? "cex" : undefined}>
+              <CounterexampleCard check={c} catalog={catalog} />
+            </div>
+          )}
           {(c.grounding || (c.blamed_rules && c.blamed_rules.length > 0)) && (
             <div className="space-y-4">
               {c.grounding && <GroundingLine g={c.grounding} />}
@@ -289,7 +331,8 @@ function CheckCard({ c, catalog, requirement, source }: { c: Check; catalog: Cat
             </div>
           )}
         </div>
+        {c.path && <p className="font-mono text-xs text-muted">{c.path}</p>}
       </div>
-    </article>
+    </details>
   );
 }

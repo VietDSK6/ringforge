@@ -188,7 +188,7 @@ def check_redundant(
             flagged.add(r["id"])
             findings.append({
                 "code": "VC-05", "severity": "WARN", "status": "REDUNDANT", "redundant": r["id"], "covered_by": s["id"],
-                "message_vi": f"Luật {r['id']} thừa: mọi giao dịch nó khớp đều đã được {s['id']} xử lý ở mức bằng hoặc chặt hơn.",
+                "message_vi": f"Luật {r['id']} trùng lặp: mọi giao dịch nó khớp đều đã được {s['id']} xử lý ở mức bằng hoặc chặt hơn.",
             })
             break
     order = {r["id"]: i for i, r in enumerate(active)}

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 
 import { Callout } from "@/components/Callout";
+import { DisclosurePanel } from "@/components/DisclosurePanel";
 import { ApiError, api } from "@/lib/api";
 import { DECISION_VI, formatInt, formatVnd } from "@/lib/format";
 import type { DatasetResponse, Decision } from "@/lib/types";
@@ -47,11 +48,11 @@ export function DatasetUpload({ sid }: { sid: string }) {
   const violations = r?.compliance_exposure.filter((e) => e.count > 0) ?? [];
 
   return (
-    <section aria-labelledby={`${uid}-t`} className="panel space-y-4 p-4 sm:p-5">
+    <DisclosurePanel
+      title="Chạy bộ luật trên dữ liệu của bạn (CSV)"
+      summary="Tải file giao dịch để xem bộ luật hiện tại xử lý thế nào và có giao dịch nào vi phạm quy định."
+    >
       <div>
-        <h2 id={`${uid}-t`} className="section-title">
-          Chạy bộ luật trên dữ liệu của bạn (CSV)
-        </h2>
         <p className="section-lede">
           Tải file giao dịch đã có các cột đặc trưng (như file mẫu) để xem bộ luật hiện tại quyết định thế nào, có giao dịch nào đi qua mà không đáp ứng quy
           định bắt buộc không; có cột <span className="font-mono">label</span> thì tính thêm tổn thất ròng. Tối đa 2 MB. Dữ liệu chỉ giữ trong bộ nhớ của phiên,
@@ -108,7 +109,7 @@ export function DatasetUpload({ sid }: { sid: string }) {
           {m && (
             <dl className="grid gap-3 sm:grid-cols-4">
               {[
-                ["Tổn thất ròng L_net", formatVnd(m.l_net)],
+                ["Tổn thất ròng", formatVnd(m.l_net)],
                 ["Tiền gian lận lọt", `${formatVnd(m.fn_loss)}`],
                 ["Giao dịch thật bị giữ/chặn", formatInt(m.fp_hold + m.fp_block)],
                 ["Giao dịch thật phải sinh trắc học", formatInt(m.friction_biometric)],
@@ -155,6 +156,6 @@ export function DatasetUpload({ sid }: { sid: string }) {
           </div>
         </div>
       )}
-    </section>
+    </DisclosurePanel>
   );
 }

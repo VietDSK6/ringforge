@@ -193,7 +193,7 @@ def decide(sid: str, cs_id: str, req: DecisionRequest, db: Db) -> dict[str, Any]
         })
         db.commit()
         raise AppError(409, "APPROVAL_BLOCKED",
-                       "Không thể phê duyệt: bộ luật sau thay đổi không qua kiểm chứng (còn vi phạm invariant hoặc không kết luận được).",
+                       "Không thể phê duyệt: bộ luật sau thay đổi không qua kiểm chứng (còn vi phạm quy định bắt buộc hoặc không kết luận được).",
                        {"verdict": report["verdict"], "errors": _errors(report)})
     for it in row.items:
         if it["op"] == "retire":

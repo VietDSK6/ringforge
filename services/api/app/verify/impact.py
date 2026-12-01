@@ -345,8 +345,8 @@ def pack_impact(
             reason: dict[str, Any] = {"code": "STALE_LITERAL", "severity": "ERROR", "params": [n for n, _, _ in stale]}
             if m is not None:
                 tx = model_to_tx(m, z.v)
-                msg += (" Luật vẫn khớp giao dịch nhân chứng dưới đây, dù nếu tham chiếu tham số thì không còn khớp."
-                        if extra else " Luật bỏ sót giao dịch nhân chứng dưới đây, dù nếu tham chiếu tham số thì sẽ khớp.")
+                msg += (" Luật vẫn khớp giao dịch cụ thể dưới đây, dù nếu tham chiếu tham số thì không còn khớp."
+                        if extra else " Luật bỏ sót giao dịch cụ thể dưới đây, dù nếu tham chiếu tham số thì sẽ khớp.")
                 reason |= {"counterexample": tx, "outcomes": outcomes(m)}
             mask = condition_mask(r["when"], part, new_p) ^ condition_mask(stale_when, part, new_p)
             g = summarize(part, mask) | {"days": list(BACKTEST_DAYS)}
@@ -430,7 +430,7 @@ def _fix(
     det = deterministic_repair(fixed, report["checks"], pack)
     if det is not None:
         fixed = det
-        notes.append("Thêm điều kiện loại trừ vùng vi phạm invariant (sửa tất định).")
+        notes.append("Thêm điều kiện loại trừ vùng vi phạm quy định bắt buộc (sửa tự động, không dùng AI).")
         candidate_rules = [fixed if r["id"] == rule["id"] else r for r in rules]
         report = verify_rules(candidate_rules, pack, timeout_ms)
     if not notes:

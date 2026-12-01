@@ -4,12 +4,12 @@ import { formatInt, formatVnd } from "@/lib/format";
 import type { Grounding } from "@/lib/types";
 
 /** Vùng vi phạm lớn cỡ nào trong dữ liệu (docs/07 mục 3.4). Số liệu do hệ thống tính, không phải AI. */
-export function GroundingLine({ g, what = "rơi vào vùng vi phạm" }: { g: Grounding; what?: string }) {
+export function GroundingLine({ g, what = "rơi vào lỗ hổng này" }: { g: Grounding; what?: string }) {
   if (g.tx_count === 0) {
     return (
       <Callout tone="warn" title={`0 giao dịch trong ${g.days.length} ngày dữ liệu`}>
         <p>
-          Backtest sẽ <u>không</u> phát hiện lỗi này. Chỉ kiểm chứng hình thức bắt được.
+          Chạy thử trên dữ liệu cũ sẽ <u>không</u> thấy lỗi này; chỉ Z3 bắt được.
         </p>
       </Callout>
     );

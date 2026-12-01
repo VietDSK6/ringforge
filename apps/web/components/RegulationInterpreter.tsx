@@ -2,6 +2,7 @@
 
 import { type FormEvent, useId, useState } from "react";
 
+import { Busy, Spinner } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
 import { SourceTag } from "@/components/SourceTag";
 import { ApiError, api } from "@/lib/api";
@@ -39,9 +40,12 @@ export function RegulationInterpreter({ sid, onUse }: { sid: string; onUse: (pat
     <section aria-labelledby={`${uid}-title`} className="panel space-y-4 p-4 sm:p-5">
       <div>
         <h2 id={`${uid}-title`} className="section-title">
-          Dán mô tả quy định mới
+          Có văn bản quy định mới? Dán vào để AI đề xuất thay đổi
         </h2>
-        <p className="section-lede">AI đọc văn bản và đề xuất bản vá Policy Pack. Không có gì thay đổi cho đến khi bạn phân tích tác động và áp dụng.</p>
+        <p className="section-lede">
+          AI đọc văn bản và đề xuất đổi ngưỡng hoặc thêm quy định bắt buộc. Không có gì thay đổi cho đến khi bạn phân tích tác động và áp
+          dụng.
+        </p>
       </div>
       <form onSubmit={submit} className="space-y-3">
         <label htmlFor={`${uid}-text`} className="sr-only">
@@ -62,14 +66,15 @@ export function RegulationInterpreter({ sid, onUse }: { sid: string; onUse: (pat
             disabled={busy || !text.trim()}
             className="btn btn-primary"
           >
-            {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
-            {busy ? "AI đang đọc văn bản…" : "Đề xuất bản vá"}
+            {busy && <Spinner />}
+            {busy ? "AI đang đọc văn bản…" : "Đề xuất thay đổi"}
           </button>
           <button type="button" onClick={() => setText(SAMPLE)} className="btn btn-ghost">
             Điền ví dụ
           </button>
         </div>
       </form>
+      {busy && <Busy label="AI đang đọc văn bản quy định…" hint="thường 5–20 giây" />}
       {error && (
         <Callout tone="warn" role="alert">
           {error}
@@ -77,11 +82,11 @@ export function RegulationInterpreter({ sid, onUse }: { sid: string; onUse: (pat
       )}
       {result && (
         <div role="status" className="space-y-3 rounded-lg border border-accent-line bg-sunken p-4 text-sm leading-6">
-          <SourceTag source="ai" label="AI đề xuất · đã kiểm cấu trúc và hợp lệ với Policy Pack (VC-01)" />
-          {result.status === "OUT_OF_SCOPE" && <p>Văn bản này không nói về quy định xác thực/giao dịch thanh toán — không có bản vá.</p>}
+          <SourceTag source="ai" label="AI đề xuất · đã kiểm tra hợp lệ với bộ quy định" />
+          {result.status === "OUT_OF_SCOPE" && <p>Văn bản này không nói về quy định xác thực/giao dịch thanh toán — không có thay đổi nào.</p>}
           {result.status === "INVALID" && (
             <>
-              <p className="font-semibold text-fail">Bản vá AI đề xuất không hợp lệ nên không dùng được:</p>
+              <p className="font-semibold text-fail">Thay đổi AI đề xuất không hợp lệ nên không dùng được:</p>
               <ul className="list-disc pl-5 text-fail">
                 {(result.errors ?? []).map((e) => (
                   <li key={e}>{e}</li>
@@ -114,7 +119,7 @@ export function RegulationInterpreter({ sid, onUse }: { sid: string; onUse: (pat
                 onClick={() => onUse(result.patch)}
                 className="btn btn-outline-accent"
               >
-                Dùng bản vá này để phân tích tác động
+                Dùng thay đổi này để phân tích tác động
               </button>
             </>
           )}

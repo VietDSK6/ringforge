@@ -3,6 +3,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
+import { Busy, Spinner } from "@/components/Busy";
 import { Callout } from "@/components/Callout";
 import { CounterexampleCard } from "@/components/CounterexampleCard";
 import { GroundingLine } from "@/components/GroundingLine";
@@ -24,12 +25,20 @@ const fmtParam = (value: number, unit: string) =>
   unit === "VND" ? formatVnd(value) : `${formatInt(value)}${unit ? ` ${unit === "s" ? "giây" : unit}` : ""}`;
 
 const TOUR: TourStep[] = [
-  { target: "param", text: "Ngưỡng sinh trắc học/lần đã hạ sẵn từ 10 xuống 5 triệu." },
-  { target: "analyze", text: "Bấm Phân tích tác động: kiểm chứng lại toàn bộ bộ luật.", advanceOn: "click" },
-  { target: "incompatible", text: "LG-07 viết cứng 10.000.000 nên không còn tương thích, kèm nhân chứng.", waiting: "Đang phân tích…" },
+  { target: "param", text: "Ngưỡng sinh trắc học/lần đã hạ sẵn từ 10 xuống 5 triệu.", placement: "above" },
+  { target: "analyze", text: "Bấm Phân tích tác động: kiểm chứng lại toàn bộ bộ luật.", advanceOn: "click", placement: "right" },
+  { target: "incompatible", text: "LG-07 ghi cứng 10 triệu nên cần sửa; kèm giao dịch cụ thể.", waiting: "Đang phân tích…", placement: "corner" },
   { target: "friction", text: "Thêm bao nhiêu giao dịch thật phải xác thực sinh trắc học." },
-  { target: "fix", text: "Lưu bản sửa tham chiếu tham số; đã kiểm chứng lại.", advanceOn: "click" },
+  { target: "fix", text: "Lưu bản sửa dùng ngưỡng thay cho con số; đã kiểm chứng lại.", advanceOn: "click" },
 ];
+
+// Câu ngắn theo loại lý do; lời giải thích đầy đủ của hệ thống nằm trong mục "Giải thích chi tiết".
+const REASON_SHORT: Record<string, string> = {
+  STALE_LITERAL: "Luật ghi cứng giá trị cũ của ngưỡng thay vì tham chiếu ngưỡng, nên không tự cập nhật theo quy định mới.",
+  SCOPE_SHIFT: "Ngưỡng mới làm phạm vi của luật so với quy định bắt buộc thay đổi; nên xem lại luật còn đúng ý định không.",
+  "VC-04": "Với ngưỡng mới, luật này làm bộ luật vi phạm quy định bắt buộc.",
+  "VC-03": "Với ngưỡng mới, luật này không còn khớp giao dịch nào.",
+};
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
@@ -71,7 +80,7 @@ export function PackView() {
         if (isDemo && p.params[DEMO2.param]?.value !== DEMO2.value) init[DEMO2.param] = formatInt(DEMO2.value);
         setDraft(init);
       })
-      .catch((e) => alive && setError(e instanceof ApiError ? e.message : "Không tải được Policy Pack."));
+      .catch((e) => alive && setError(e instanceof ApiError ? e.message : "Không tải được bộ quy định."));
     api.catalog().then((c) => alive && setCatalog(c)).catch(() => undefined);
     return () => {
       alive = false;
@@ -136,7 +145,7 @@ export function PackView() {
       setPack(fresh);
       return true;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Áp dụng Policy Pack thất bại.");
+      setError(err instanceof ApiError ? err.message : "Áp dụng bộ quy định thất bại.");
       return false;
     } finally {
       setBusy(null);
@@ -165,12 +174,12 @@ export function PackView() {
 
   if (error && !pack) {
     return (
-      <Callout tone="fail" role="alert" title="Không tải được Policy Pack">
+      <Callout tone="fail" role="alert" title="Không tải được bộ quy định">
         <p>{error}</p>
       </Callout>
     );
   }
-  if (!pack) return <PageSkeleton label="Đang tải Policy Pack…" rows={4} />;
+  if (!pack) return <PageSkeleton label="Đang tải bộ quy định…" rows={4} />;
 
   const byCat = (c: ImpactRule["category"]) => impact?.rules.filter((r) => r.category === c) ?? [];
   const nextVersion = impact?.pack_after.version;
@@ -180,21 +189,27 @@ export function PackView() {
       <GuidedTour id="demo2" steps={TOUR} enabled={isDemo} />
       <header className="space-y-3">
         <div>
-          <h1 className="page-title">Policy Pack</h1>
-          <p className="page-lede flex flex-wrap items-center gap-2">
+          <h1 className="page-title">Đổi quy định</h1>
+          <p className="page-lede">
+            Bộ quy định (Policy Pack) gồm các ngưỡng và quy định bắt buộc mà mọi luật phải tuân theo. Đổi một ngưỡng, hệ thống kiểm chứng
+            lại toàn bộ bộ luật và chỉ ra luật nào cần sửa.
+          </p>
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>{pack.id}</span>
             <span className="chip font-mono text-[0.75rem]">phiên bản {pack.version}</span>
+            <span>· {pack.disclaimer}</span>
           </p>
         </div>
-        <Callout tone="warn">{pack.disclaimer}</Callout>
       </header>
+
+      <InvariantList pack={pack} />
 
       <form id={formId} onSubmit={analyze} aria-labelledby={`${formId}-title`} className="space-y-4">
         <div>
           <h2 id={`${formId}-title`} className="section-title scroll-mt-16">
-            Tham số
+            Ngưỡng
           </h2>
-          <p className="section-lede">Sửa giá trị rồi phân tích tác động. Chưa có gì thay đổi cho đến khi bạn áp dụng.</p>
+          <p className="section-lede">Sửa giá trị rồi bấm Phân tích tác động. Chưa có gì thay đổi cho đến khi bạn áp dụng.</p>
         </div>
         {isDemo && (
           <Callout tone="info">
@@ -267,16 +282,18 @@ export function PackView() {
         )}
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" data-tour="analyze" disabled={busy !== null || pending.length === 0} className="btn btn-primary btn-lg">
-            {busy === "analyze" && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
-            {busy === "analyze" ? "Đang kiểm chứng lại bộ luật…" : "Phân tích tác động"}
+            {busy === "analyze" && <Spinner />}
+            {busy === "analyze" ? "Đang phân tích…" : "Phân tích tác động"}
           </button>
-          <p className="text-sm text-muted" role="status">
-            {pending.length === 0 ? "Chưa có thay đổi nào." : `${pending.length} thay đổi sẽ được phân tích.`}
-          </p>
+          {busy === "analyze" ? (
+            <Busy label="Z3 đang kiểm chứng lại toàn bộ bộ luật với ngưỡng mới…" hint="thường dưới 10 giây" />
+          ) : (
+            <p className="text-sm text-muted" role="status">
+              {pending.length === 0 ? "Chưa có thay đổi nào: sửa một ngưỡng ở trên trước." : `${pending.length} thay đổi sẽ được phân tích.`}
+            </p>
+          )}
         </div>
       </form>
-
-      <RegulationInterpreter sid={sid} onUse={takeAiPatch} />
 
       {error && (
         <Callout tone="fail" role="alert">
@@ -302,18 +319,24 @@ export function PackView() {
                 )}
               </ul>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <VerdictBadge verdict={impact.verify_after.verdict} large />
-              <span className="num text-sm text-muted">
-                Kiểm chứng lại {impact.verify_after.checked.rules.length} luật với {impact.verify_after.checked.invariants.length} quy định
-                bắt buộc của pack mới · {impact.ms} ms
-              </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-sm text-muted">Quy định bắt buộc với ngưỡng mới:</span>
+                <VerdictBadge verdict={impact.verify_after.verdict} notes="hide" />
+              </div>
+              <p className="num text-[0.8125rem] text-muted">
+                Z3 kiểm lại {impact.verify_after.checked.rules.length} luật với {impact.verify_after.checked.invariants.length} quy định bắt
+                buộc · {impact.ms} ms.{" "}
+                {impact.counts.incompatible > 0 &&
+                  (impact.verify_after.verdict === "PASS" || impact.verify_after.verdict === "PASS_WITH_WARNINGS") &&
+                  "Bộ luật vẫn đạt quy định, nhưng có luật không còn chạy đúng ý định ban đầu."}
+              </p>
             </div>
             <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4" aria-label="Phân loại luật">
-              <CountCell n={impact.counts.incompatible} label="không còn tương thích" tone="fail" />
-              <CountCell n={impact.counts.review} label="cần xem lại" tone="warn" />
-              <CountCell n={impact.counts.adaptive} label="tự thích ứng" tone="pass" />
-              <CountCell n={impact.counts.unaffected} label="không bị ảnh hưởng" />
+              <CountCell n={impact.counts.incompatible} label="luật cần sửa" tone="fail" />
+              <CountCell n={impact.counts.review} label="luật nên xem lại" tone="warn" />
+              <CountCell n={impact.counts.adaptive} label="luật tự cập nhật theo ngưỡng" tone="pass" />
+              <CountCell n={impact.counts.unaffected} label="luật không bị ảnh hưởng" />
             </ul>
             <FrictionLine impact={impact} />
           </div>
@@ -337,7 +360,7 @@ export function PackView() {
           {byCat("adaptive").length > 0 && (
             <div className="panel overflow-hidden">
               <h3 className="border-b border-line px-4 py-3 font-semibold sm:px-5">
-                Luật tự thích ứng — tham chiếu tham số nên tự đúng theo giá trị mới
+                Luật tự cập nhật theo ngưỡng mới — vì tham chiếu ngưỡng, không ghi cứng con số
               </h3>
               <ul className="divide-y divide-line">
                 {byCat("adaptive").map((r) => (
@@ -371,7 +394,7 @@ export function PackView() {
           <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
             {applied ? (
               <p role="status" className="font-semibold text-pass">
-                Đã áp dụng Policy Pack phiên bản <span className="font-mono">{applied}</span>.
+                Đã áp dụng bộ quy định phiên bản <span className="font-mono">{applied}</span>.
               </p>
             ) : (
               <>
@@ -381,9 +404,14 @@ export function PackView() {
                   disabled={busy !== null}
                   className="btn btn-outline-accent btn-lg"
                 >
-                  Áp dụng pack {nextVersion}
+                  {impact.counts.incompatible > 0 ? "Chỉ áp dụng ngưỡng mới" : "Áp dụng ngưỡng mới"}
                 </button>
-                <p className="text-sm text-muted">Tạo phiên bản pack mới trong sandbox; phiên bản cũ vẫn được lưu để truy vết.</p>
+                <p className="max-w-[60ch] text-sm text-muted">
+                  {impact.counts.incompatible > 0
+                    ? "Áp dụng mà chưa lưu bản sửa ở trên thì luật cần sửa vẫn chạy sai. "
+                    : ""}
+                  Tạo bộ quy định phiên bản <span className="font-mono">{nextVersion}</span> trong sandbox; phiên bản cũ vẫn được lưu để truy vết.
+                </p>
               </>
             )}
           </div>
@@ -399,7 +427,7 @@ export function PackView() {
             className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-xl border border-line bg-surface p-6 text-foreground shadow-pop"
           >
             <h1 id={`${formId}-dialog`} className="text-lg font-bold">
-              Áp dụng Policy Pack {nextVersion}?
+              Áp dụng bộ quy định {nextVersion}?
             </h1>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
               {impact.changes.map((c) =>
@@ -412,7 +440,7 @@ export function PackView() {
             </ul>
             {impact.counts.incompatible > 0 && (
               <Callout tone="fail" className="mt-4">
-                {impact.counts.incompatible} luật sẽ không còn tương thích cho đến khi bạn lưu bản sửa.
+                {impact.counts.incompatible} luật sẽ chạy sai ý định cho đến khi bạn lưu bản sửa.
               </Callout>
             )}
             <form method="dialog" className="mt-6 flex flex-wrap justify-end gap-3">
@@ -420,32 +448,15 @@ export function PackView() {
                 Hủy
               </button>
               <button value="apply" className="btn btn-primary">
-                Áp dụng pack
+                Áp dụng
               </button>
             </form>
           </dialog>
         </section>
       )}
 
-      <section aria-labelledby={`${formId}-inv`} className="space-y-3">
-        <div>
-          <h2 id={`${formId}-inv`} className="section-title">
-            Quy định bắt buộc (invariant)
-          </h2>
-          <p className="section-lede">Đặc tả mà toàn bộ bộ luật phải thỏa; Z3 kiểm chứng trên mọi giao dịch trong miền.</p>
-        </div>
-        <ul className="panel divide-y divide-line">
-          {pack.invariants.map((inv) => (
-            <li key={inv.id} className="grid gap-1 p-4 sm:px-5 md:grid-cols-[10rem_1fr] md:gap-4">
-              <p className="font-mono text-sm font-semibold">{inv.id}</p>
-              <div>
-                <p className="text-sm leading-6">{pack.invariants_vi?.[inv.id] ?? inv.type}</p>
-                <p className="mt-1 text-xs text-muted">Nguồn: {inv.source}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <RegulationInterpreter sid={sid} onUse={takeAiPatch} />
+
     </div>
   );
 }
@@ -519,26 +530,35 @@ function AffectedRuleCard({
           <span className="font-mono">{r.id}</span> — {r.name}
         </h3>
         <span className={`text-sm font-semibold ${bad ? "text-fail" : "text-warn"}`}>
-          {bad ? "Không còn tương thích" : "Cần xem lại"}
+          {bad ? "Cần sửa" : "Nên xem lại"}
         </span>
       </header>
       <div className="space-y-4 p-4 sm:p-5">
         <RuleSentence render={r.render_before} compact />
         {r.reasons.map((reason, i) => (
           <div key={i} className="space-y-3">
-            <p className="max-w-[75ch] text-sm leading-6">{reason.message_vi}</p>
+            {REASON_SHORT[reason.code] ? (
+              <div className="space-y-1">
+                <p className="max-w-[75ch] text-[0.9375rem] leading-6 font-medium">{REASON_SHORT[reason.code]}</p>
+                <details className="group text-sm">
+                  <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <Icon name="chevron" className="size-3 transition-transform group-open:rotate-90" />
+                    Giải thích chi tiết
+                  </summary>
+                  <p className="max-w-[75ch] pt-1 leading-6 text-muted">{reason.message_vi}</p>
+                </details>
+              </div>
+            ) : (
+              <p className="max-w-[75ch] text-sm leading-6">{reason.message_vi}</p>
+            )}
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
               {reason.counterexample && (
-                <CounterexampleCard
-                  check={reason}
-                  catalog={catalog}
-                  title={reason.outcomes ? "Giao dịch nhân chứng (do hệ thống tìm)" : undefined}
-                />
+                <CounterexampleCard check={reason} catalog={catalog} />
               )}
               {reason.grounding && (
                 <GroundingLine
                   g={reason.grounding}
-                  what={reason.code === "STALE_LITERAL" ? "khớp luật khác đi chỉ vì mốc viết cứng" : undefined}
+                  what={reason.code === "STALE_LITERAL" ? "bị luật xử lý khác đi chỉ vì con số ghi cứng" : undefined}
                 />
               )}
             </div>
@@ -549,7 +569,7 @@ function AffectedRuleCard({
             <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
               Bản sửa tự động
               <SourceTag source="det" label="Không dùng AI" />
-              {r.fix.passes ? <VerdictBadge verdict={r.fix.verdict} /> : <VerdictBadge verdict="FAIL" />}
+              {r.fix.passes ? <VerdictBadge verdict={r.fix.verdict} notes="hide" /> : <VerdictBadge verdict="FAIL" />}
             </p>
             <RuleSentence render={r.fix.rule.render!} compact />
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
@@ -564,7 +584,7 @@ function AffectedRuleCard({
                 </p>
               ) : (
                 <button type="button" data-tour="fix" onClick={onSave} disabled={busy || !r.fix.passes} className="btn btn-primary">
-                  {applied ? "Lưu bản sửa" : "Áp dụng pack mới và lưu bản sửa"}
+                  {applied ? "Lưu bản sửa" : "Lưu bản sửa và áp dụng ngưỡng mới"}
                 </button>
               ))}
           </div>
@@ -621,10 +641,11 @@ function AiPackRepair({
     <div className="space-y-3">
       {!data && (
         <button type="button" onClick={run} disabled={loading || busy} className="btn btn-outline-accent">
-          {loading && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
-          {loading ? "AI đang đề xuất, hệ thống kiểm chứng lại từng bản…" : "Sửa bằng AI"}
+          {loading && <Spinner />}
+          {loading ? "Đang sửa…" : "Sửa bằng AI"}
         </button>
       )}
+      {loading && <Busy label="AI đang đề xuất; hệ thống kiểm chứng lại từng bản theo ngưỡng mới…" hint="thường 15–40 giây" />}
       {error && (
         <Callout tone="fail" role="alert">
           {error}
@@ -638,13 +659,13 @@ function AiPackRepair({
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 Bản AI #{c.rank}
                 <SourceTag source="ai" label="AI đề xuất · đã kiểm chứng lại" />
-                <VerdictBadge verdict={c.verdict} />
+                <VerdictBadge verdict={c.verdict} notes="hide" />
               </p>
               {c.rules.map((rule) => rule.render && <RuleSentence key={rule.id} render={rule.render} compact />)}
               <ul className="space-y-1 text-sm">
                 <li className="flex gap-2">
                   {mark(c.stale_params.length === 0)}
-                  {c.stale_params.length === 0 ? "Không còn mốc viết cứng giá trị cũ" : "Vẫn viết cứng giá trị cũ"}
+                  {c.stale_params.length === 0 ? "Không còn ghi cứng giá trị cũ" : "Vẫn ghi cứng giá trị cũ"}
                 </li>
                 {c.relations.map((rel) => (
                   <li key={rel.invariant} className="flex gap-2">
@@ -654,16 +675,18 @@ function AiPackRepair({
                 ))}
                 <li className="flex gap-2">
                   {mark(c.uses_param, true)}
-                  {c.uses_param ? "Tham chiếu tham số Policy Pack" : "Không tham chiếu tham số"}
+                  {c.uses_param ? "Tham chiếu ngưỡng của bộ quy định" : "Không tham chiếu ngưỡng"}
                 </li>
                 <li className="num pl-5.5 text-muted">
-                  Δ L_net: {c.delta.l_net === 0 ? "không đổi" : `${c.delta.l_net > 0 ? "+" : "−"}${formatVnd(Math.abs(c.delta.l_net))}`} · Δ giao
-                  dịch thật phải sinh trắc học: {formatInt(c.delta.friction_biometric)} <span className="text-xs">(hệ thống tính)</span>
+                  Tổn thất ròng so với hiện hành:{" "}
+                  {c.delta.l_net === 0 ? "không đổi" : `${c.delta.l_net > 0 ? "+" : "−"}${formatVnd(Math.abs(c.delta.l_net))}`} · Giao dịch thật
+                  phải sinh trắc học: {c.delta.friction_biometric > 0 ? "+" : ""}
+                  {formatInt(c.delta.friction_biometric)} <span className="text-xs">(hệ thống tính)</span>
                 </li>
               </ul>
               {c.rationale_vi && <p className="text-sm text-muted">{c.rationale_vi}</p>}
               <button type="button" onClick={() => onSaveRules(c.rules)} disabled={busy} className="btn btn-primary">
-                {applied ? "Lưu bản này" : "Áp dụng pack mới và lưu bản này"}
+                {applied ? "Lưu bản này" : "Lưu bản này và áp dụng ngưỡng mới"}
               </button>
             </div>
           ))}
@@ -718,10 +741,34 @@ function DiffSection({ impact, catalog }: { impact: PackImpact; catalog: Catalog
                 </p>
               )}
             </div>
-            <CounterexampleCard check={{ counterexample: k.counterexample }} catalog={catalog} title="Giao dịch nhân chứng (Z3)" />
+            <CounterexampleCard check={{ counterexample: k.counterexample }} catalog={catalog} />
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Quy định bắt buộc của bộ quy định: đặt đầu trang để người đọc biết bộ luật bị kiểm theo cái gì. */
+function InvariantList({ pack }: { pack: PolicyPack }) {
+  return (
+    <section aria-labelledby="inv-title" className="space-y-3">
+      <div>
+        <h2 id="inv-title" className="section-title">
+          {pack.invariants.length} quy định bắt buộc
+        </h2>
+        <p className="section-lede">Bộ luật phải thỏa các quy định này với mọi giao dịch có thể có; Z3 kiểm chứng điều đó.</p>
+      </div>
+      <ul className="panel divide-y divide-line">
+        {pack.invariants.map((inv) => (
+          <li key={inv.id} className="space-y-0.5 px-4 py-3 sm:px-5">
+            <p className="text-sm leading-6">{pack.invariants_vi?.[inv.id] ?? inv.type}</p>
+            <p className="text-xs text-muted">
+              <span className="font-mono">{inv.id}</span> · Nguồn: {inv.source}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

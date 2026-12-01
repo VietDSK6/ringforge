@@ -6,7 +6,7 @@ import { API_URL } from "@/lib/api";
 const DEMOS: { n: number; screen: string; title: string; body: string; to: string; query: string; ready: boolean }[] = [
   {
     n: 1,
-    screen: "Rule Studio",
+    screen: "Viết & kiểm luật",
     title: "Bắt lỗi chuyên viên bỏ sót",
     body: "Viết luật “khách thân thiết không cần xác thực thêm” — Z3 tìm ra giao dịch 10.000.001 đ lọt qua sinh trắc học. Phần 2: lỗ hổng mà dữ liệu cũ không có.",
     to: "studio",
@@ -15,18 +15,18 @@ const DEMOS: { n: number; screen: string; title: string; body: string; to: strin
   },
   {
     n: 2,
-    screen: "Policy Pack",
+    screen: "Đổi quy định",
     title: "Quy định thay đổi",
-    body: "Hạ ngưỡng sinh trắc học từ 10 triệu xuống 5 triệu: luật nào viết cứng con số sẽ bị chỉ ra kèm phản ví dụ.",
+    body: "Hạ ngưỡng sinh trắc học từ 10 triệu xuống 5 triệu: luật nào ghi cứng con số cũ sẽ bị chỉ ra, kèm một giao dịch cụ thể.",
     to: "pack",
     query: "?demo=2",
     ready: true,
   },
   {
     n: 3,
-    screen: "So sánh",
+    screen: "So sánh phương án",
     title: "Chọn luật ít tổn thất nhất",
-    body: "So sánh các phương án luật chống mule (cửa sổ 15/30/60 phút, giữ hay chặn) bằng tổn thất ròng (VNĐ) trên dữ liệu tổng hợp.",
+    body: "So sánh các cách viết luật chặn tài khoản trung gian (mule) — cửa sổ 15/30/60 phút, giữ hay chặn — bằng tổn thất ròng (VNĐ) trên dữ liệu tổng hợp.",
     to: "compare",
     query: "?demo=3",
     ready: true,
@@ -59,10 +59,10 @@ export default function Landing() {
             </p>
             <div className="flex flex-wrap items-start gap-3">
               <EnterSandbox query="?demo=1&auto=1" label="Xem demo 60 giây" />
-              <EnterSandbox label="Vào sandbox" variant="card" />
+              <EnterSandbox label="Tự thử, có hướng dẫn" variant="card" />
             </div>
             <p className="text-sm text-muted">
-              Demo tự chạy, có lời dẫn; bấm “Dừng” bất cứ lúc nào để tự thử. Không cần đăng nhập.
+              Demo tự chạy, có lời dẫn; bấm “Dừng” bất cứ lúc nào để tự thử. Mỗi lần vào là một sandbox riêng, không cần đăng nhập.
             </p>
           </div>
 
@@ -101,7 +101,7 @@ export default function Landing() {
                 {d.ready ? (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <EnterSandbox to={d.to} query={d.query} label="Thử ngay" variant="card" />
-                    <span className="text-[0.8125rem] text-muted">mở {d.screen}</span>
+                    <span className="text-[0.8125rem] text-muted">mở màn {d.screen}</span>
                   </div>
                 ) : (
                   <p className="text-sm text-muted">Đang xây dựng</p>

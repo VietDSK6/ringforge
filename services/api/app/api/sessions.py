@@ -208,8 +208,8 @@ def _det_proposal(original: dict[str, Any], findings: list[dict[str, Any]], pack
     return {
         "source": "det",
         "strategy": "NARROW_SCOPE",
-        "rationale_vi": f"Thêm điều kiện loại trừ đúng vùng vi phạm của {', '.join(invs)} (sửa tất định, không dùng AI).",
-        "intent_preserved_vi": "Giữ nguyên điều kiện gốc; chỉ bỏ phần giao dịch phạm invariant.",
+        "rationale_vi": f"Thêm điều kiện loại trừ đúng vùng vi phạm của {', '.join(invs)} (sửa tự động, không dùng AI).",
+        "intent_preserved_vi": "Giữ nguyên điều kiện gốc; chỉ bỏ phần giao dịch vi phạm quy định bắt buộc.",
         "intent_lost_vi": "Giao dịch trong vùng vi phạm không còn được áp dụng luật này.",
         "rules": [fixed],
     }
@@ -227,7 +227,7 @@ def repair_session(sid: str, req: RepairRequest, db: Db) -> dict[str, Any]:
     report = verify_rules(rules, pack)
     violated = sorted({f["invariant"] for f in report["checks"] if f.get("code") == "VC-04" and original["id"] in f.get("blamed_rules", [])})
     if not violated:
-        return {"needed": False, "message_vi": f"Luật {original['id']} không gây vi phạm invariant nào — không cần sửa.",
+        return {"needed": False, "message_vi": f"Luật {original['id']} không vi phạm quy định bắt buộc nào — không cần sửa.",
                 "candidates": [], "rejected": [], "llm": "not_needed"}
 
     df = transactions()

@@ -22,16 +22,22 @@ export function PoliciesView() {
   const [report, setReport] = useState<VerifyReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0); // tăng sau khi nhập bộ luật để tải lại
+  const reload = () => {
+    setReport(null);
+    setVersion((v) => v + 1);
+  };
 
+  // Danh sách luật hiện ngay; kiểm chứng toàn bộ (chậm hơn trên máy chủ miễn phí) chạy song song và điền sau.
   useEffect(() => {
     let alive = true;
-    Promise.all([api.rules(sid), api.verify(sid, [])])
-      .then(([r, v]) => {
-        if (!alive) return;
-        setRules(r.rules);
-        setReport(v);
-      })
+    api
+      .rules(sid)
+      .then((r) => alive && setRules(r.rules))
       .catch((e) => alive && setError(e instanceof ApiError ? e.message : "Không tải được bộ luật."));
+    api
+      .verify(sid, [])
+      .then((v) => alive && setReport(v))
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -52,22 +58,27 @@ export function PoliciesView() {
   const nInv = report?.checked.invariants.length ?? 0;
   const redundant = report?.checks.filter((c) => c.code === "VC-05").map((c) => c.redundant) ?? [];
   const conflicts = report?.checks.filter((c) => c.code === "VC-06").length ?? 0;
+  const dead = report?.checks.filter((c) => c.code === "VC-03" && c.severity !== "ERROR").length ?? 0;
   const warnText = [
-    redundant.length ? `${redundant.length} luật thừa (${redundant.join(", ")})` : "",
-    conflicts ? `${conflicts} xung đột miễn trừ` : "",
+    redundant.length ? `${redundant.length} luật trùng lặp (${redundant.join(", ")})` : "",
+    conflicts ? `${conflicts} luật miễn xác thực làm luật khác mất tác dụng` : "",
+    dead ? `${dead} luật không bao giờ khớp` : "",
   ]
     .filter(Boolean)
     .join(" · ");
+  const nWarn = report?.checks.filter((c) => c.severity === "WARN").length ?? 0;
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="page-title">Bộ luật</h1>
-          <p className="page-lede">Luật đang chạy và ứng viên trong sandbox của bạn.</p>
+          <p className="page-lede">
+            Mọi luật trong sandbox của bạn: luật đang chạy và luật nháp. Bấm “Kiểm lại” để mở một luật ở màn Viết & kiểm luật.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ImportExport sid={sid} onImported={() => setVersion((v) => v + 1)} />
+          <ImportExport sid={sid} onImported={reload} />
           <Link href={`/s/${sid}/studio`} className="btn btn-primary">
             Thêm luật bằng lời
           </Link>
@@ -80,10 +91,10 @@ export function PoliciesView() {
       >
         {report ? (
           <>
-            <VerdictBadge verdict={report.verdict} />
+            <VerdictBadge verdict={report.verdict} notes={nWarn} />
             <span className="text-sm leading-6">
               {failed.length === 0 && report.verdict !== "UNKNOWN"
-                ? `Bộ luật đang chạy đáp ứng cả ${nInv} quy định bắt buộc của Policy Pack.${warnText ? ` ${warnText}` : ""}`
+                ? `Bộ luật đáp ứng cả ${nInv} quy định bắt buộc.${warnText ? ` Lưu ý: ${warnText}.` : ""}`
                 : report.verdict === "UNKNOWN"
                   ? "Không kết luận được trong thời hạn — không coi là đạt."
                   : `Vi phạm: ${failed.join(", ")}.`}
@@ -99,7 +110,7 @@ export function PoliciesView() {
       </div>
 
       <div tabIndex={0} role="region" aria-labelledby="rules-caption" className="table-wrap">
-        <table className="data-table min-w-[680px]">
+        <table className="data-table min-w-[760px]">
           <caption id="rules-caption" className="sr-only">
             Danh sách luật
           </caption>
@@ -109,12 +120,15 @@ export function PoliciesView() {
               <th scope="col">Luật</th>
               <th scope="col" className="w-28">Loại</th>
               <th scope="col" className="w-32">Trạng thái</th>
+              <th scope="col" className="w-24">
+                <span className="sr-only">Thao tác</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {rules === null && (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-muted">
+                <td colSpan={5} className="py-8 text-center text-muted">
                   Đang tải…
                 </td>
               </tr>
@@ -125,9 +139,9 @@ export function PoliciesView() {
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold">
                     {r.id}
                     {r.locked && (
-                      <span title="Luật pháp lý bị khóa" className="text-muted">
+                      <span title="Luật pháp lý bị khóa: chỉ đổi qua bộ quy định" className="text-muted">
                         <Icon name="lock" className="size-3.5" />
-                        <span className="sr-only">Luật pháp lý bị khóa</span>
+                        <span className="sr-only">Luật pháp lý bị khóa: chỉ đổi qua bộ quy định</span>
                       </span>
                     )}
                   </span>
@@ -152,15 +166,28 @@ export function PoliciesView() {
                     {STATUS_VI[r.status]}
                   </span>
                 </td>
+                <td className="whitespace-nowrap text-right">
+                  {r.locked ? (
+                    <span className="text-xs text-muted">Bị khóa</span>
+                  ) : (
+                    <Link href={`/s/${sid}/studio?rule=${encodeURIComponent(r.id)}`} className="btn btn-ghost btn-sm">
+                      Kiểm lại
+                    </Link>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <SopImport sid={sid} onSaved={() => setVersion((v) => v + 1)} />
-
-      <DatasetUpload sid={sid} />
+      <section aria-labelledby="tools-title" className="space-y-3">
+        <h2 id="tools-title" className="section-title">
+          Công cụ khác
+        </h2>
+        <SopImport sid={sid} onSaved={reload} />
+        <DatasetUpload sid={sid} />
+      </section>
     </div>
   );
 }

@@ -73,7 +73,7 @@ export function ImportExport({ sid, onImported }: { sid: string; onImported: (re
     try {
       const res = await api.importRuleset(sid, { ...body, mode });
       dialogRef.current?.close();
-      setNote(`Đã nhập ${res.imported.rules} luật${res.imported.policy_pack ? ` và Policy Pack ${res.imported.policy_pack}` : ""}; đã kiểm chứng lại toàn bộ ${res.rules_total} luật.`);
+      setNote(`Đã nhập ${res.imported.rules} luật${res.imported.policy_pack ? ` và bộ quy định ${res.imported.policy_pack}` : ""}; đã kiểm chứng lại toàn bộ ${res.rules_total} luật.`);
       onImported(res.verify);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -110,7 +110,7 @@ export function ImportExport({ sid, onImported }: { sid: string; onImported: (re
       >
         <form onSubmit={submit} className="space-y-4">
           <h1 id={`${uid}-title`} className="text-lg font-bold">
-            Nhập bộ luật / Policy Pack
+            Nhập bộ luật / bộ quy định
           </h1>
           <p className="text-sm leading-6 text-muted">
             Dán JSON theo rf-dsl/0.1: một mảng luật, hoặc object có <code className="font-mono">rules</code> và/hoặc{" "}

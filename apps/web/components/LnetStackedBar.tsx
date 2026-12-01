@@ -43,7 +43,7 @@ function ChartTooltip({ active, payload, label }: Partial<TooltipContentProps<nu
           </div>
         ))}
         <div className="mt-1 flex justify-between gap-4 border-t border-line pt-1.5 font-semibold">
-          <dt>L_net</dt>
+          <dt>Tổn thất ròng</dt>
           <dd className="num">{formatVnd(row.l_net)}</dd>
         </div>
       </dl>
@@ -58,7 +58,7 @@ export function LnetStackedBar({ rows }: { rows: LnetRow[] }) {
     <figure className="panel space-y-3 p-4 sm:p-5">
       <figcaption className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <span className="max-w-[60ch] text-sm text-muted">
-          Thành phần tổn thất ròng L_net theo phương án (đ, trên 6 ngày dữ liệu tổng hợp). Số chính xác ở bảng phía trên.
+          Tổn thất ròng của từng phương án gồm những gì (đ, trên 6 ngày dữ liệu tổng hợp). Số chính xác ở bảng phía trên.
         </span>
         {/* Chú thích tự dựng: thứ tự cố định theo thành phần, đọc được bằng trình đọc màn hình. */}
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]" aria-label="Chú thích màu">
@@ -70,7 +70,7 @@ export function LnetStackedBar({ rows }: { rows: LnetRow[] }) {
           ))}
         </ul>
       </figcaption>
-      <div role="img" aria-label="Biểu đồ cột chồng thành phần L_net theo phương án; số liệu chi tiết có trong bảng so sánh.">
+      <div role="img" aria-label="Biểu đồ cột chồng thành phần tổn thất ròng theo phương án; số liệu chi tiết có trong bảng so sánh.">
         <ResponsiveContainer width="100%" height={height}>
           <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }} barCategoryGap={12}>
             <CartesianGrid horizontal={false} stroke="var(--border)" />

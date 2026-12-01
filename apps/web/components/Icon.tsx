@@ -71,6 +71,8 @@ const GLYPHS = {
     </>
   ),
   x: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  // Demo tự chạy: tam giác phát.
+  play: <path d="M8 5.75v12.5a.75.75 0 0 0 1.14.64l9.9-6.25a.75.75 0 0 0 0-1.28l-9.9-6.25A.75.75 0 0 0 8 5.75z" />,
   // Thử phá luật: hồng tâm.
   target: (
     <>

@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SourceTag } from "@/components/SourceTag";
 import { VerdictBadge } from "@/components/VerdictBadge";
+import { checkTitle, rulesOf } from "@/components/VerifyReportView";
 import { ApiError, api } from "@/lib/api";
 import { formatInt, formatVnd } from "@/lib/format";
 import type { AuditEvent, ChangeSet, ChangeSetState } from "@/lib/types";
@@ -36,15 +37,15 @@ const ACTION_VI: Record<string, string> = {
   "repair.run": "Kiểm chứng lại và xếp hạng bản sửa",
   "verify.run": "Kiểm chứng bộ luật",
   "backtest.run": "Backtest",
-  "pack.impact": "Phân tích tác động Policy Pack",
-  "pack.apply": "Áp dụng Policy Pack mới",
+  "pack.impact": "Phân tích tác động khi đổi quy định",
+  "pack.apply": "Áp dụng bộ quy định mới",
   "changeset.create": "Tạo đề xuất thay đổi",
   "changeset.approve": "Phê duyệt đề xuất",
   "changeset.reject": "Từ chối đề xuất",
   "changeset.approve_blocked": "Phê duyệt bị chặn: kiểm chứng không đạt",
-  "changeset.shadow": "Chạy thử song song trên ngày 7",
+  "changeset.shadow": "Chạy thử trên ngày dữ liệu mới (ngày 7)",
   "changeset.summary": "Viết tóm tắt cho người duyệt",
-  "ruleset.import": "Nhập bộ luật / Policy Pack",
+  "ruleset.import": "Nhập bộ luật / bộ quy định",
   "ruleset.export": "Xuất bộ luật",
 };
 const AUTOMATIC = new Set(["verify.run", "backtest.run"]);
@@ -91,8 +92,8 @@ export function ReviewView() {
       <header>
         <h1 className="page-title">Duyệt thay đổi</h1>
         <p className="page-lede">
-          Mỗi đề xuất thay đổi mang theo kết quả kiểm chứng, backtest và các giao dịch đổi kết quả. Không phê duyệt được đề xuất còn vi
-          phạm quy định bắt buộc.
+          Luật mới chỉ được bật sau khi người duyệt phê duyệt. Mỗi đề xuất kèm kết quả kiểm chứng, tổn thất trên dữ liệu và các giao dịch đổi
+          kết quả; đề xuất còn vi phạm quy định bắt buộc thì không phê duyệt được.
         </p>
       </header>
 
@@ -110,7 +111,7 @@ export function ReviewView() {
           <p>
             Tạo từ{" "}
             <Link href={`/s/${sid}/studio?demo=1`} className="link">
-              Rule Studio
+              Viết & kiểm luật
             </Link>{" "}
             sau khi kiểm chứng một luật, hoặc từ{" "}
             <Link href={`/s/${sid}/compare`} className="link">
@@ -240,7 +241,10 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
   const blocked = verify.verdict === "FAIL" || verify.verdict === "UNKNOWN";
   const open = cs.state === "DRAFT" || cs.state === "VERIFIED" || cs.state === "SHADOW";
   const errors = verify.checks.filter((c) => c.severity === "ERROR");
-  const warns = verify.checks.filter((c) => c.severity === "WARN");
+  const ids = cs.items.map((i) => i.rule_id);
+  const warnAll = verify.checks.filter((c) => c.severity === "WARN");
+  const warns = warnAll.filter((c) => rulesOf(c).some((id) => ids.includes(id)));
+  const otherWarns = warnAll.filter((c) => !warns.includes(c));
 
   async function decide(decision: "approve" | "reject") {
     setBusy(true);
@@ -265,8 +269,7 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
         <span className="font-mono text-xs text-muted">Policy Pack {cs.pack_version}</span>
       </header>
       {cs.note && <p className="text-sm text-muted">Người đề xuất ghi: “{cs.note}”</p>}
-      <SummaryBlock cs={cs} onDone={onDecided} />
-
+      <KeyFacts cs={cs} ownWarnings={warns.length} />
       <ul className="space-y-3">
         {cs.items.map((it) => (
           <li key={`${it.op}-${it.rule_id}`} className="panel space-y-2 p-4 text-sm leading-6 sm:px-5">
@@ -293,84 +296,10 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
         ))}
       </ul>
 
-      <section aria-labelledby={`${uid}-verify`} className="panel space-y-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h3 id={`${uid}-verify`} className="section-title">
-            Kiểm chứng (Z3)
-          </h3>
-          <VerdictBadge verdict={verify.verdict} />
-          <span className="num text-xs text-muted">{verify.checked.invariants.length} quy định bắt buộc · {verify.ms} ms</span>
-        </div>
-        {errors.length > 0 && (
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-fail">
-            {errors.map((c, i) => (
-              <li key={i}>{c.message_vi}</li>
-            ))}
-          </ul>
-        )}
-        {warns.length > 0 && (
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-warn">
-            {warns.map((c, i) => (
-              <li key={i}>{c.message_vi}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby={`${uid}-bt`} className="panel space-y-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 id={`${uid}-bt`} className="section-title">
-            Backtest trên {bt.days.length} ngày dữ liệu tổng hợp
-          </h3>
-          <SourceTag source="system" />
-        </div>
-        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Tổn thất ròng L_net" before={bt.before.l_net} after={bt.after.l_net} />
-          <Metric label="Lọt gian lận" before={bt.before.fn_loss} after={bt.after.fn_loss} />
-          <Metric label="Giao dịch thật bị giữ/chặn" before={bt.before.fp_hold + bt.before.fp_block} after={bt.after.fp_hold + bt.after.fp_block} money={false} />
-          <Metric label="Giao dịch thật phải sinh trắc học" before={bt.before.friction_biometric} after={bt.after.friction_biometric} money={false} />
-        </dl>
-        <p className={`text-sm leading-6 ${bt.after.valid ? "text-pass" : "font-semibold text-fail"}`}>
-          {bt.after.valid
-            ? "Không giao dịch nào trong dữ liệu vi phạm quy định bắt buộc sau thay đổi."
-            : `Giao dịch trong dữ liệu vi phạm quy định bắt buộc sau thay đổi: ${bt.after.compliance_exposure
-                .filter((e) => e.count > 0)
-                .map((e) => `${e.invariant} ${formatInt(e.count)} (${formatVnd(e.amount_sum)})`)
-                .join(" · ")}.`}{" "}
-          <span className="num font-normal text-muted">Δ L_net: {signedVnd(bt.delta.l_net)}</span>
-        </p>
-      </section>
-
-      <section aria-labelledby={`${uid}-diff`} className="panel space-y-2 p-4 sm:p-5">
-        <h3 id={`${uid}-diff`} className="section-title">
-          Giao dịch đổi kết quả
-        </h3>
-        <p className="text-sm leading-6">{diff.message_vi}</p>
-        {diff.diffs.length > 0 && (
-          <ul className="space-y-1.5 text-sm leading-6">
-            {diff.diffs.map((k) => (
-              <li key={k.label_vi} className="flex flex-wrap gap-x-2">
-                <span className={k.direction === "looser" ? "font-semibold text-fail" : k.direction === "stricter" ? "text-warn" : ""}>
-                  {k.direction === "looser" ? "Nới lỏng" : k.direction === "stricter" ? "Chặt hơn" : "Đổi"}: {k.label_vi}
-                </span>
-                <span className="num text-muted">
-                  · ví dụ {formatVnd(Number(k.counterexample.amount))}
-                  {Number(k.counterexample.daily_total_after) > Number(k.counterexample.amount)
-                    ? ` (tổng chi trong ngày ${formatVnd(Number(k.counterexample.daily_total_after))})`
-                    : ""}
-                  {k.data ? ` · ${formatInt(k.data.tx_count)} giao dịch trong dữ liệu` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <ShadowSection cs={cs} onDone={onDecided} />
-
+      <SummaryBlock cs={cs} onDone={onDecided} />
       <section aria-labelledby={`${uid}-decide`} className="panel space-y-4 border-line-strong p-4 sm:p-5">
         <h3 id={`${uid}-decide`} className="section-title">
-          Người duyệt
+          Quyết định của người duyệt
         </h3>
         {open ? (
           <>
@@ -409,7 +338,11 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
             {blocked && (
               <Callout tone="fail" id={`${uid}-blocked`}>
                 Không phê duyệt được: bộ luật sau thay đổi {verify.verdict === "FAIL" ? "còn vi phạm quy định bắt buộc" : "chưa kết luận được"}. Sửa
-                luật (ví dụ bằng “Sửa bằng AI” ở Rule Studio) rồi gửi đề xuất mới.
+                luật (ví dụ bằng “Sửa bằng AI” ở màn{" "}
+                <Link href={`/s/${sid}/studio`} className="link">
+                  Viết & kiểm luật
+                </Link>
+                ) rồi gửi đề xuất mới.
               </Callout>
             )}
             {message && (
@@ -427,6 +360,100 @@ function ChangeSetDetail({ cs, onDecided }: { cs: ChangeSet; onDecided: () => vo
           </p>
         )}
       </section>
+
+      <h3 className="section-title pt-2">Bằng chứng chi tiết</h3>
+      <section aria-labelledby={`${uid}-verify`} className="panel space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 id={`${uid}-verify`} className="section-title">
+            Kiểm chứng (Z3)
+          </h3>
+          <VerdictBadge verdict={verify.verdict} notes={warns.length} />
+          <span className="num text-xs text-muted">{verify.checked.invariants.length} quy định bắt buộc · {verify.ms} ms</span>
+        </div>
+        {errors.length > 0 && (
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-fail">
+            {errors.map((c, i) => (
+              <li key={i}>{c.message_vi}</li>
+            ))}
+          </ul>
+        )}
+        {warns.length > 0 && (
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-warn">
+            {warns.map((c, i) => (
+              <li key={i}>
+                <span className="font-medium">Lưu ý: {checkTitle(c)}.</span> {c.message_vi}
+              </li>
+            ))}
+          </ul>
+        )}
+        {otherWarns.length > 0 && (
+          <details className="group text-sm">
+            <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <Icon name="chevron" className="size-3 transition-transform group-open:rotate-90" />
+              {otherWarns.length} lưu ý sẵn có của bộ luật đang chạy — không liên quan đề xuất này
+            </summary>
+            <ul className="list-disc space-y-1 pt-1 pl-5 leading-6 text-muted">
+              {otherWarns.map((c, i) => (
+                <li key={i}>{c.message_vi}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {errors.length === 0 && warns.length === 0 && verify.verdict !== "UNKNOWN" && (
+          <p className="text-sm text-pass">Bộ luật sau thay đổi đáp ứng mọi quy định bắt buộc với mọi giao dịch có thể có.</p>
+        )}
+      </section>
+
+      <section aria-labelledby={`${uid}-bt`} className="panel space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${uid}-bt`} className="section-title">
+            Tổn thất trên {bt.days.length} ngày dữ liệu tổng hợp (backtest)
+          </h3>
+          <SourceTag source="system" />
+        </div>
+        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+          <Metric label="Tổn thất ròng" before={bt.before.l_net} after={bt.after.l_net} />
+          <Metric label="Lọt gian lận" before={bt.before.fn_loss} after={bt.after.fn_loss} />
+          <Metric label="Giao dịch thật bị giữ/chặn" before={bt.before.fp_hold + bt.before.fp_block} after={bt.after.fp_hold + bt.after.fp_block} money={false} />
+          <Metric label="Giao dịch thật phải sinh trắc học" before={bt.before.friction_biometric} after={bt.after.friction_biometric} money={false} />
+        </dl>
+        <p className={`text-sm leading-6 ${bt.after.valid ? "text-pass" : "font-semibold text-fail"}`}>
+          {bt.after.valid
+            ? "Không giao dịch nào trong dữ liệu vi phạm quy định bắt buộc sau thay đổi."
+            : `Giao dịch trong dữ liệu vi phạm quy định bắt buộc sau thay đổi: ${bt.after.compliance_exposure
+                .filter((e) => e.count > 0)
+                .map((e) => `${e.invariant} ${formatInt(e.count)} (${formatVnd(e.amount_sum)})`)
+                .join(" · ")}.`}{" "}
+          <span className="num font-normal text-muted">Tổn thất ròng: {signedVnd(bt.delta.l_net)}.</span>
+        </p>
+      </section>
+
+      <section aria-labelledby={`${uid}-diff`} className="panel space-y-2 p-4 sm:p-5">
+        <h3 id={`${uid}-diff`} className="section-title">
+          Giao dịch đổi kết quả
+        </h3>
+        <p className="text-sm leading-6">{diff.message_vi}</p>
+        {diff.diffs.length > 0 && (
+          <ul className="space-y-1.5 text-sm leading-6">
+            {diff.diffs.map((k) => (
+              <li key={k.label_vi} className="flex flex-wrap gap-x-2">
+                <span className={k.direction === "looser" ? "font-semibold text-fail" : k.direction === "stricter" ? "text-warn" : ""}>
+                  {k.direction === "looser" ? "Lỏng hơn" : k.direction === "stricter" ? "Chặt hơn" : "Đổi"}: {k.label_vi}
+                </span>
+                <span className="num text-muted">
+                  · ví dụ {formatVnd(Number(k.counterexample.amount))}
+                  {Number(k.counterexample.daily_total_after) > Number(k.counterexample.amount)
+                    ? ` (tổng chi trong ngày ${formatVnd(Number(k.counterexample.daily_total_after))})`
+                    : ""}
+                  {k.data ? ` · ${formatInt(k.data.tx_count)} giao dịch trong dữ liệu` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ShadowSection cs={cs} onDone={onDecided} />
     </article>
   );
 }
@@ -461,7 +488,7 @@ function ShadowSection({ cs, onDone }: { cs: ChangeSet; onDone: () => void }) {
     <section aria-labelledby={`${uid}-shadow`} className="panel space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id={`${uid}-shadow`} className="section-title">
-          Chạy thử song song trên ngày 7
+          Chạy thử trên ngày dữ liệu mới (ngày 7)
         </h3>
         {allowed && (
           <button
@@ -475,7 +502,7 @@ function ShadowSection({ cs, onDone }: { cs: ChangeSet; onDone: () => void }) {
         )}
       </div>
       <p className="text-sm text-muted">
-        Bộ luật cũ và mới chạy song song trên ngày dữ liệu không dùng cho backtest; không giao dịch nào bị ảnh hưởng thật.
+        Bộ luật cũ và mới cùng chạy trên ngày 7 — ngày dữ liệu chưa dùng để tính tổn thất ở trên; không giao dịch nào bị ảnh hưởng thật.
       </p>
       {!allowed && <p className="text-sm text-muted">Chỉ chạy thử được đề xuất đã qua kiểm chứng.</p>}
       {error && (
@@ -494,7 +521,7 @@ function ShadowSection({ cs, onDone }: { cs: ChangeSet; onDone: () => void }) {
                 ; <strong className="text-fail">{formatInt(sh.auth_lost)} giao dịch mất bước xác thực</strong>
               </>
             )}
-            . Δ L_net ngày 7: {sh.delta.l_net === 0 ? "không đổi" : `${sh.delta.l_net > 0 ? "+" : "−"}${formatVnd(Math.abs(sh.delta.l_net))}`}{" "}
+            . Tổn thất ròng ngày 7: {sh.delta.l_net === 0 ? "không đổi" : `${sh.delta.l_net > 0 ? "+" : "−"}${formatVnd(Math.abs(sh.delta.l_net))}`}{" "}
             <span className="text-xs text-muted">(hệ thống tính)</span>
           </p>
           {sh.samples.length > 0 && (
@@ -589,5 +616,39 @@ function SummaryBlock({ cs, onDone }: { cs: ChangeSet; onDone: () => void }) {
         </Callout>
       )}
     </section>
+  );
+}
+
+/** Ba con số người duyệt cần trước tiên: kiểm chứng, tổn thất ròng, giao dịch đổi kết quả. Chi tiết ở phần "Bằng chứng chi tiết". */
+function KeyFacts({ cs, ownWarnings }: { cs: ChangeSet; ownWarnings: number }) {
+  const verify = cs.summary.verify;
+  const bt = cs.summary.backtest;
+  const diff = cs.summary.semantic_diff;
+  const changed = diff.grounding?.tx_count;
+  return (
+    <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
+      <div className="space-y-1 bg-surface p-3.5">
+        <dt className="label">Quy định bắt buộc</dt>
+        <dd>
+          <VerdictBadge verdict={verify.verdict} notes={ownWarnings} large />
+        </dd>
+      </div>
+      <div className="space-y-0.5 bg-surface p-3.5">
+        <dt className="label">Tổn thất ròng trên {bt.days.length} ngày</dt>
+        <dd className="num text-lg font-semibold">{formatVnd(bt.after.l_net)}</dd>
+        <dd className={`num text-xs ${bt.delta.l_net < 0 ? "text-pass" : bt.delta.l_net > 0 ? "text-fail" : "text-muted"}`}>
+          {signedVnd(bt.delta.l_net)} so với hiện hành
+        </dd>
+      </div>
+      <div className="space-y-0.5 bg-surface p-3.5">
+        <dt className="label">Giao dịch được xử lý khác đi</dt>
+        <dd className="text-lg font-semibold">
+          {diff.status === "EQUIVALENT" ? "Không đổi" : `${formatInt(diff.diffs.length)} kiểu giao dịch`}
+        </dd>
+        {diff.status !== "EQUIVALENT" && changed !== undefined && (
+          <dd className="num text-xs text-muted">{formatInt(changed)} giao dịch như vậy trong dữ liệu</dd>
+        )}
+      </div>
+    </dl>
   );
 }

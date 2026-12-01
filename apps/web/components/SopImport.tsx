@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 
 import { Callout } from "@/components/Callout";
+import { DisclosurePanel } from "@/components/DisclosurePanel";
 import { RuleSentence } from "@/components/RuleSentence";
 import { SourceTag } from "@/components/SourceTag";
 import { VerifyReportView } from "@/components/VerifyReportView";
@@ -90,11 +91,11 @@ export function SopImport({ sid, onSaved }: { sid: string; onSaved: () => void }
 
   const rules = result?.rules ?? [];
   return (
-    <section aria-labelledby={`${uid}-t`} className="panel space-y-4 p-4 sm:p-5">
+    <DisclosurePanel
+      title="Nhập cả một quy trình viết bằng lời"
+      summary="Dán một đoạn quy trình nội bộ; AI tách thành nhiều luật, rồi kiểm chứng cả bộ."
+    >
       <div>
-        <h2 id={`${uid}-t`} className="section-title">
-          Nhập quy trình viết bằng lời
-        </h2>
         <p className="section-lede">
           Dán nguyên một đoạn quy trình (ví dụ chép từ tài liệu nội bộ). AI tách thành từng luật, mỗi luật kèm câu gốc để đối chiếu; sau đó kiểm chứng
           cả bộ — gồm cả xung đột giữa các luật mới với nhau — trước khi thêm vào phiên.
@@ -146,7 +147,7 @@ export function SopImport({ sid, onSaved }: { sid: string; onSaved: () => void }
       {rules.length > 0 && (
         <div className="space-y-3" aria-live="polite">
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-semibold">{rules.length} luật ứng viên</span>
+            <span className="font-semibold">{rules.length} luật nháp</span>
             <SourceTag source={result?.source === "cache" ? "cache" : "ai"} />
             <span className="text-muted">câu luật hiển thị được sinh lại từ cấu trúc, không phải lời của AI</span>
           </p>
@@ -183,12 +184,12 @@ export function SopImport({ sid, onSaved }: { sid: string; onSaved: () => void }
               {busy === "verify" ? "Đang kiểm chứng…" : "Kiểm chứng cả bộ"}
             </button>
             <button type="button" className="btn btn-secondary" onClick={save} disabled={busy !== "" || saved !== null}>
-              {busy === "save" ? "Đang lưu…" : saved ? "Đã thêm vào phiên" : "Thêm vào bộ luật (ứng viên)"}
+              {busy === "save" ? "Đang lưu…" : saved ? "Đã thêm vào phiên" : "Thêm vào Bộ luật (nháp)"}
             </button>
           </div>
           {saved && (
-            <Callout tone="pass" role="status" title={`Đã thêm ${saved.length} luật ứng viên`}>
-              <p>Luật ứng viên chưa chạy thật: muốn bật phải tạo change set ở màn Duyệt, nơi nút phê duyệt khóa khi kiểm chứng FAIL.</p>
+            <Callout tone="pass" role="status" title={`Đã thêm ${saved.length} luật nháp`}>
+              <p>Luật nháp chưa chạy thật: muốn bật phải gửi đề xuất sang màn Duyệt; đề xuất còn vi phạm quy định bắt buộc thì không phê duyệt được.</p>
             </Callout>
           )}
         </div>
@@ -197,6 +198,6 @@ export function SopImport({ sid, onSaved }: { sid: string; onSaved: () => void }
       {report && ctx && (
         <VerifyReportView report={report} pack={ctx.pack} catalog={ctx.catalog} focusRuleIds={rules.map((r) => r.id)} />
       )}
-    </section>
+    </DisclosurePanel>
   );
 }
