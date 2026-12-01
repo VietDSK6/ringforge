@@ -231,4 +231,9 @@ Không dùng template hay thư viện component UI có sẵn. Khung ban đầu c
 
 ## Thành viên
 
-_(Điền tên, vai trò và phần đóng góp thực tế của từng thành viên — docs/09 mục 5 yêu cầu ghi trung thực.)_
+Đội **AI2P**.
+
+| Thành viên | Vai trò | Phụ trách chính |
+|---|---|---|
+| **Đỗ Sỹ Việt** | Sản phẩm, backend, frontend | Định hướng sản phẩm và đặc tả (`docs/`); API FastAPI, Policy DSL, kiểm chứng Z3, backtest và dữ liệu tổng hợp (`services/api`); giao diện Next.js (`apps/web`); triển khai Render/Vercel/Neon; hồ sơ nộp bài |
+| **Lê Tuấn Vũ** | AI | Chọn model và tích hợp LLM qua OpenRouter; prompt và guardrail cho các tác vụ AI (biên dịch luật, sửa luật, diễn giải quy định, red team, tóm tắt cho người duyệt); đánh giá và ablation (`eval/`) |
