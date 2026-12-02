@@ -1,0 +1,29 @@
+{
+  "id": "FX-02",
+  "version": 1,
+  "name": "Khách thân thiết chuyển cho người nhận quen",
+  "description": "Giảm phiền hà cho khách thân thiết: tài khoản trên 1 năm, chuyển cho người nhận quen thì không cần xác thực thêm.",
+  "kind": "FRICTION",
+  "status": "ACTIVE",
+  "locked": false,
+  "when": {
+    "all": [
+      {
+        "field": "sender_account_age_days",
+        "op": ">",
+        "value": 365
+      },
+      {
+        "field": "receiver_is_familiar",
+        "op": "==",
+        "value": true
+      }
+    ]
+  },
+  "then": {
+    "exempt_auth": true
+  },
+  "provenance": {
+    "created_by": "human"
+  }
+}
