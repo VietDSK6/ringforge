@@ -1,0 +1,8 @@
+{
+  "include_seed_rules": true,
+  "rules": [{
+    "id": "MY-01", "name": "Fast-path", "kind": "FRICTION", "status": "CANDIDATE",
+    "when": {"field": "receiver_is_familiar", "op": "==", "value": true},
+    "then": {"exempt_auth": true}
+  }]
+}
