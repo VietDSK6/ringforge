@@ -5,7 +5,7 @@
 > RingForge không phát hiện kẻ gian. RingForge phát hiện sai sót trong các chính sách được tạo ra để ngăn kẻ gian.
 
 - **Sản phẩm:** **https://ringforge.ai2p.id.vn** · không cần tài khoản (dự phòng: https://ringforge-two.vercel.app). Bấm **"Xem demo 60 giây"** ở trang đầu để xem Demo 1 tự chạy.
-- **API công khai:** https://api-ringforge.ai2p.id.vn/docs (tài liệu tương tác tiếng Việt: ví dụ `curl` chạy được, nút "Thử gọi", ví dụ response thật; Swagger UI ở `/swagger`) · **Video:** _(điền khi có)_
+- **API công khai:** https://api-ringforge.ai2p.id.vn/docs (tài liệu tương tác tiếng Việt: ví dụ `curl` chạy được, nút "Thử gọi", ví dụ response thật; Swagger UI ở `/swagger`) · **Video demo (2:37):** https://drive.google.com/file/d/10t3rV-KKhEJK8Z-liE_oX8kMSM3LFLsP/view?usp=sharing
 - Dự thi MoMo Tech Contest 2026. **Toàn bộ dữ liệu là dữ liệu tổng hợp**, không có dữ liệu thật hay PII; Policy Pack là bản giả lập có dẫn nguồn, không phải diễn giải pháp lý chính thức. Đặc tả chi tiết ở [`docs/`](docs/00_README.md).
 
 ## Tính năng và 3 demo
